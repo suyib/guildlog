@@ -19,6 +19,7 @@ import type {
   HomeData,
   ProfileData,
   ProfileVisibility,
+  GoalKind,
   SharedProfile,
   RaidCheck,
   RaidOverview,
@@ -84,7 +85,9 @@ export const addRaid = (url: string) => post<SavedRaid>('/api/raids', { url });
 export const deleteRaid = (code: string) => post<{ ok: true }>('/api/raids', { delete: code });
 export const checkRaid = (code: string) => call<RaidCheck>(`/api/raids?view=check&code=${encodeURIComponent(code)}`);
 export const readRaidNow = (code: string, fresh = false) => post<RaidCheck>('/api/raids', { read: code, fresh });
-export const addGoal = (goal: { character: string; encounterId: number | null; encounter: string | null; target: number }) => post<PlayerGoal>('/api/raids', { goal });
+export const addGoal = (goal: { character: string; kind: GoalKind; encounterId: number | null; encounter: string | null; target: number }) => post<PlayerGoal>('/api/raids', { goal });
+/** Your main character, and whether the bot DMs you when a goal is reached. */
+export const saveProfileSettings = (settings: { mainCharacter?: string | null; goalDms?: boolean }) => post<{ mainCharacter: string | null; goalDms: boolean }>('/api/raids', { profileSettings: settings });
 export const removeGoal = (id: string) => post<{ ok: true }>('/api/raids', { removeGoal: id });
 
 /** The Performance page's choice: a period, or one raid. */

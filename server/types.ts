@@ -573,12 +573,15 @@ export interface ProfileCharacter {
   goals?: PlayerGoal[];
   /** Every guild raid they were in, newest first. */
   raids?: CharacterRaid[];
+  overview?: ProfileOverview;
+  /** What they wore in their latest raid. */
+  gear?: GearItem[];
 }
 
 export interface BossTrend {
   encounterId: number; name: string; first: number | null; latest: number | null; best: number | null; kills: number;
-  /** The kill the best parse came from. */
-  bestAt?: { date: string; code: string; fightId: number };
+  /** The kill the best parse came from (host and their ID in the fight once known, to open its analysis). */
+  bestAt?: { date: string; code: string; fightId: number; host?: string; playerId?: number };
 }
 
 /** One guild raid a character was in, for the Raids tab on their profile. */
@@ -591,7 +594,27 @@ export interface CharacterRaid {
   avgParse: number | null;
   best: { boss: string; parse: number | null } | null;
   deaths: number;
+  /** Their average item level that night, and the raid's. */
+  itemLevel: number | null;
+  raidItemLevel?: number | null;
 }
+
+/** The last 4 weeks next to the 4 before, for the profile's Overview. */
+export interface ProfileOverview {
+  parse: number | null;
+  parseBefore: number | null;
+  deathsPerKill: number | null;
+  deathsBefore: number | null;
+  kills: number;
+  /** Guild raids attended in the last 4 weeks. */
+  attended: number;
+  of: number;
+  /** Share of kills with a flask (or elixirs) and, on longer fights, a potion. */
+  consumables: number | null;
+}
+
+/** Something to be proud of, shown on the profile (and the praise-only ones on its share link). */
+export interface Milestone { key: string; icon: string; title: string; sub: string }
 
 /** Who can see someone's profile: only them (and officers), signed-in guild members, or anyone with the link. */
 export type ProfileVisibility = 'private' | 'guild' | 'public';
@@ -608,13 +631,18 @@ export interface SharedProfile {
     itemLevel: number | null;
     /** Best parse on each boss, 75 and up. */
     bests: { encounterId: number; name: string; parse: number; date: string }[];
+    milestones: Milestone[];
   }[];
 }
 
-/** A personal goal: reach this parse on a boss (or any boss). */
+/** What a goal measures: a parse to reach, at most this many deaths, or an active time to reach. */
+export type GoalKind = 'parse' | 'deaths' | 'active';
+
+/** A personal goal: a parse on a boss (or any boss), at most so many deaths, or an active time. */
 export interface PlayerGoal {
   id: string;
   character: string;
+  kind: GoalKind;
   encounterId: number | null;
   encounter: string | null;
   target: number;
@@ -635,6 +663,10 @@ export interface ProfileData {
   /** Who can see their profile, and its share link's ID (once they've picked guild or public). */
   visibility: ProfileVisibility;
   shareId: string | null;
+  /** The character the profile opens on. */
+  mainCharacter: string | null;
+  /** Whether the bot DMs them when a goal is reached. */
+  goalDms: boolean;
 }
 
 /** The whole night: the raid card plus everyone's numbers across all the boss kills. */

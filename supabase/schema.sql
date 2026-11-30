@@ -267,3 +267,12 @@ alter table public.site_users add column if not exists profile_visibility text n
 alter table public.site_users drop constraint if exists site_users_profile_visibility_check;
 alter table public.site_users add constraint site_users_profile_visibility_check check (profile_visibility in ('private', 'guild', 'public'));
 alter table public.site_users add column if not exists profile_share uuid unique;
+
+-- ---------- Goal kinds, main character, goal DMs (v0.52.0) ----------
+alter table public.player_goals add column if not exists kind text not null default 'parse';
+alter table public.player_goals drop constraint if exists player_goals_kind_check;
+alter table public.player_goals add constraint player_goals_kind_check check (kind in ('parse', 'deaths', 'active'));
+alter table public.player_goals drop constraint if exists player_goals_target_check;
+alter table public.player_goals add constraint player_goals_target_check check (target between 0 and 100);
+alter table public.site_users add column if not exists main_character text;
+alter table public.site_users add column if not exists goal_dms boolean not null default true;

@@ -7,6 +7,7 @@ import { healingFrom, seriesFrom, seriesFromSeconds, survivalFrom } from '../ser
 import { statTooltip } from '../src/statInfo';
 import { cooldownFor, expectedCooldowns } from '../server/cooldowns';
 import { digestFromPack } from '../server/fightDigest';
+import { goalText, milestones } from '../server/milestones';
 
 const fight: Fight = { id: 11, encounterID: 651, name: 'Magtheridon', startTime: 0, endTime: 177_000, kill: true, size: 25, difficulty: 3 };
 const abilities = new Map<number, string>([[1, 'Steady Shot'], [2, 'Bestial Wrath'], [3, 'Blood Fury'], [4, 'Auto Shot'], [5, 'Arcane Shot']]);
@@ -199,6 +200,21 @@ assert.deepEqual(expectedCooldowns('Warlock', 'Destruction'), []);
   const read = digestFromPack('fresh.warcraftlogs.com', { v: 1, fight, t, full } as any).players[0];
   assert.deepEqual(read.cooldowns.map((c) => `${c.name} ${c.uses}/${c.possible}`), ['Rapid Fire 1/1', 'Bestial Wrath 0/1']);
   assert.deepEqual(read.casts, [{ name: 'Steady Shot', count: 2 }, { name: 'Rapid Fire', count: 1 }]);
+}
+
+// Goals in words, and profile milestones (praise only)
+{
+  assert.equal(goalText({ kind: 'parse', target: 80, encounter: 'Gruul' }), '80+ parse on Gruul');
+  assert.equal(goalText({ kind: 'deaths', target: 1, encounter: null }), 'No more than 1 death a raid');
+  assert.equal(goalText({ kind: 'active', target: 95, encounter: null }), 'Active 95%+ on every boss in a raid');
+  const now = new Date().toISOString();
+  const m = milestones({
+    bosses: [{ encounterId: 1, name: 'Prince', first: 60, latest: 96, best: 96, kills: 3, bestAt: { date: now, code: 'R1', fightId: 2 } }],
+    raids: [{ code: 'R1', title: 'kara', date: now, bosses: 10, deaths: 0 }],
+    attendance: { attended: 4, of: 4 },
+  });
+  assert.deepEqual(m.map((x) => x.title), ['Personal best: Prince', '96 on Prince', 'Untouchable', 'Perfect attendance']);
+  assert.equal(milestones({ bosses: [], raids: [], attendance: { attended: 3, of: 4 } }).length, 0, 'nothing without something to praise');
 }
 
 console.log('\nAll analysis checks passed.');

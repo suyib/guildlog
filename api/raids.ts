@@ -16,14 +16,15 @@
 //   GET ?view=myperf&range=…&character=     anyone signed in with Discord: the same for a character they've claimed, worded for them
 //   GET ?view=char&id=<share id>            a profile's share link: bests only; open without signing in when its owner made it public
 //   POST { visibility: private|guild|public }  anyone signed in with Discord: who can see their profile
+//   POST { profileSettings: { mainCharacter?, goalDms? } }  …their main character, and whether goals DM them
 import { waitUntil } from '@vercel/functions';
 import { archiveNow, checkRaid, deleteRaid, forgetFights, isListed, listRaids, registerRaid, rereadRaid } from '../server/archive.js';
 import { rest } from '../server/db.js';
 import { json, readSession, requireSession } from '../server/auth.js';
 import { bossRanks } from '../server/bossRanks.js';
 import { addGoal, removeGoal } from '../server/goals.js';
-import { approvedClaimsFor } from '../server/discord/store.js';
-import { homeData, profileData, setVisibility, sharedProfile, visibilityOf } from '../server/home.js';
+import { approvedClaimsFor, claimsFor } from '../server/discord/store.js';
+import { homeData, profileData, setProfileSettings, setVisibility, sharedProfile, visibilityOf } from '../server/home.js';
 import { auditTask } from '../server/discord/audit.js';
 import { liveRank, requireAbility, requireOfficer, requireRank } from '../server/officers.js';
 import { can } from '../server/ranks.js';
@@ -101,8 +102,18 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function POST(req: Request): Promise<Response> {
   const started = Date.now();
-  const body = (await req.json().catch(() => ({}))) as { url?: string; delete?: string; read?: string; fresh?: boolean; goal?: Parameters<typeof addGoal>[1]; removeGoal?: string; visibility?: string; perfDm?: { range?: string; host?: string; raid?: string; character?: string } };
+  const body = (await req.json().catch(() => ({}))) as { url?: string; delete?: string; read?: string; fresh?: boolean; goal?: Parameters<typeof addGoal>[1]; removeGoal?: string; visibility?: string; profileSettings?: { mainCharacter?: string | null; goalDms?: boolean }; perfDm?: { range?: string; host?: string; raid?: string; character?: string } };
   if (body.goal || body.removeGoal) return goal(req, body);
+  if (body.profileSettings) {
+    const session = await readSession(req.headers.get('cookie'), process.env.SESSION_SECRET!);
+    if (!session?.uid) return json({ error: 'Sign in with Discord to change this.' }, 403);
+    try {
+      const claims = (await claimsFor(session.uid)).filter((c) => c.status !== 'rejected').map((c) => c.character);
+      return json(await setProfileSettings(session.uid, claims, body.profileSettings));
+    } catch (e) {
+      return json({ error: (e as Error).message }, 400);
+    }
+  }
   if (body.visibility !== undefined) {
     const session = await readSession(req.headers.get('cookie'), process.env.SESSION_SECRET!);
     if (!session?.uid) return json({ error: 'Sign in with Discord to change this.' }, 403);

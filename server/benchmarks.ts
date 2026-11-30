@@ -143,11 +143,17 @@ export interface CharacterHistory {
   raids: Omit<CharacterRaid, 'host' | 'title'>[];
   /** From their latest kill. */
   latest: { className: string; specName: string; itemLevel: number | null } | null;
+  /** The last 4 weeks, and the 4 before. */
+  recent: HistoryWindow;
+  before: HistoryWindow;
 }
+
+export interface HistoryWindow { parse: number | null; deathsPerKill: number | null; kills: number }
 
 /** A character's every boss kill in guild raids, read once: boss by boss and raid by raid. */
 export async function historyFor(name: string): Promise<CharacterHistory> {
-  const empty: CharacterHistory = { bosses: [], raids: [], latest: null };
+  const none: HistoryWindow = { parse: null, deathsPerKill: null, kills: 0 };
+  const empty: CharacterHistory = { bosses: [], raids: [], latest: null, recent: none, before: none };
   if (!dbEnabled()) return empty;
   const rows: Pick<KillRow, 'report_code' | 'fight_id' | 'encounter_id' | 'encounter_name' | 'start_time' | 'class_name' | 'spec_name' | 'healer' | 'parse' | 'hps_parse' | 'deaths' | 'item_level'>[] =
     (await rest(`kill_stats?name_key=eq.${q(key(name))}&select=report_code,fight_id,encounter_id,encounter_name,start_time,class_name,spec_name,healer,parse,hps_parse,deaths,item_level&order=start_time.asc&limit=1000`).catch(() => null)) ?? [];
@@ -181,8 +187,31 @@ export async function historyFor(name: string): Promise<CharacterHistory> {
       avgParse: parsed.length ? Math.round(parsed.reduce((t, r) => t + parseOf(r)!, 0) / parsed.length) : null,
       best: top ? { boss: top.encounter_name, parse: parseOf(top) } : null,
       deaths: list.reduce((t, r) => t + (r.deaths ?? 0), 0),
+      itemLevel: avgOf(list.map((r) => (r.item_level === null ? null : Number(r.item_level)))),
     };
   }).reverse();
+  // The last 4 weeks next to the 4 before
+  const WINDOW = 28 * 86_400_000;
+  const age = (r: (typeof rows)[number]) => Date.now() - new Date(r.start_time).getTime();
+  const windowOf = (list: typeof rows): HistoryWindow => {
+    const parses = list.map(parseOf).filter((v): v is number => v !== null);
+    return {
+      parse: parses.length ? Math.round(parses.reduce((t, v) => t + v, 0) / parses.length) : null,
+      deathsPerKill: list.length ? Math.round((list.reduce((t, r) => t + (r.deaths ?? 0), 0) / list.length) * 100) / 100 : null,
+      kills: list.length,
+    };
+  };
   const last = rows.at(-1)!;
-  return { bosses, raids, latest: { className: last.class_name, specName: last.spec_name, itemLevel: last.item_level === null ? null : Math.round(Number(last.item_level) * 10) / 10 } };
+  return {
+    bosses, raids,
+    latest: { className: last.class_name, specName: last.spec_name, itemLevel: last.item_level === null ? null : Math.round(Number(last.item_level) * 10) / 10 },
+    recent: windowOf(rows.filter((r) => age(r) <= WINDOW)),
+    before: windowOf(rows.filter((r) => age(r) > WINDOW && age(r) <= 2 * WINDOW)),
+  };
+}
+
+/** The average of the known values, to one decimal place. */
+function avgOf(xs: (number | null)[]): number | null {
+  const known = xs.filter((v): v is number => v !== null && Number.isFinite(v) && v > 0);
+  return known.length ? Math.round((known.reduce((t, v) => t + v, 0) / known.length) * 10) / 10 : null;
 }

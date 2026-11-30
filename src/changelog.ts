@@ -9,6 +9,18 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.52.0',
+    date: '2026-11-30',
+    changes: [
+      'Profile Overview: your last 4 weeks at a glance (average parse, attendance, deaths per kill, consumables) with arrows against the 4 weeks before, the next thing to work on, your best parse on each boss (click one for that fight) and milestones: new personal bests, top parses, raids without a death, perfect attendance and goals reached.',
+      'Profile Gear tab: what you wore in your latest raid, missing enchants, and your item level raid by raid next to the raid\u2019s.',
+      'Goals can now be deaths (\u201cno more than 1 death a raid\u201d) or active time (\u201cactive 95%+\u201d) as well as a parse, with suggestions from your own numbers.',
+      'Profile settings: pick your main character (your profile opens on it) and turn goal DMs on or off.',
+      'A shared profile shows your milestones too, still praise only.',
+      'Fixed: small text buttons (like \u201cShow all\u201d under achievements) were nearly invisible.',
+    ],
+  },
+  {
     version: '0.51.0',
     date: '2026-11-30',
     changes: [

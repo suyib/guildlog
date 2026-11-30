@@ -14,6 +14,8 @@ import { discordGuild, guildSettings } from './guildSettings.js';
 import type { Session } from './auth.js';
 import type { HomeData, ProfileCharacter, ProfileData, ProfileVisibility, SavedRaid, SharedProfile } from './types.js';
 import { membership } from './officers.js';
+import { LIMITS } from './coach.js';
+import { milestones } from './milestones.js';
 import { discordRank, effectiveRank } from './ranks.js';
 
 const WEEK = 7 * 86_400_000;
@@ -102,7 +104,7 @@ export async function profileData(session: Session): Promise<ProfileData> {
     claimsFor(session.uid).catch(() => []),
     raidCodes(),
     membership(session.uid, session.gid).catch(() => null),
-    rest(`site_users?discord_id=eq.${encodeURIComponent(session.uid)}&select=first_seen,sign_ins,rank,display_name,profile_visibility,profile_share`).catch(() => []),
+    rest(`site_users?discord_id=eq.${encodeURIComponent(session.uid)}&select=*`).catch(() => []),
     listRaids().catch(() => ({ raids: [] as SavedRaid[] })),
     goalsFor(session.uid).catch(() => []),
   ]);
@@ -113,35 +115,59 @@ export async function profileData(session: Session): Promise<ProfileData> {
     return fightsByCode.get(code)!;
   };
   const cards = list.raids.filter((r) => r.startTime && r.card);
-  const recent8 = cards.filter((r) => Date.now() - new Date(r.startTime!).getTime() <= 8 * WEEK);
-  // Each raid's address and name, for the Raids tab
-  const raidInfo = new Map<string, { host: string; title: string }>();
-  for (const r of raids) raidInfo.set(r.code, { host: r.host, title: r.title });
-  for (const r of list.raids) raidInfo.set(r.code, { host: r.host, title: r.title ?? r.code });
+  const ago = (r: SavedRaid) => Date.now() - new Date(r.startTime!).getTime();
+  const recent8 = cards.filter((r) => ago(r) <= 8 * WEEK);
+  const recent4 = cards.filter((r) => ago(r) <= 4 * WEEK);
+  // Each raid's address, name and average item level, for the Raids and Gear tabs
+  const raidInfo = new Map<string, { host: string; title: string; itemLevel: number | null }>();
+  for (const r of raids) raidInfo.set(r.code, { host: r.host, title: r.title, itemLevel: null });
+  for (const r of list.raids) raidInfo.set(r.code, { host: r.host, title: r.title ?? r.code, itemLevel: r.card?.avgItemLevel ?? null });
 
   const characters = await Promise.all(claims.map(async (c): Promise<ProfileCharacter> => {
     const key = c.character.toLowerCase();
+    const mineIn = (fights: FightDigest[]) => fights
+      .map((f) => ({ f, p: f.players.find((p) => p.name.toLowerCase() === key && (!c.realm || !p.server || p.server.toLowerCase() === c.realm.toLowerCase())) }))
+      .filter((x): x is { f: FightDigest; p: PlayerDigest } => !!x.p);
     const history = await historyFor(c.character).catch(() => null);
     const inCard = (r: SavedRaid) => r.card!.raiders.find((p) => p.name.toLowerCase() === key);
     const fromCard = cards.map(inCard).find(Boolean);
+    const charRaids = (history?.raids ?? []).map((r) => {
+      const info = raidInfo.get(r.code);
+      return { ...r, host: info?.host ?? null, title: info?.title ?? r.code, raidItemLevel: info?.itemLevel ?? null };
+    });
+    // Best parses with what's needed to open that fight's analysis
+    const bosses = await Promise.all((history?.bosses ?? []).map(async (b) => {
+      const at = b.bestAt;
+      const host = at ? raidInfo.get(at.code)?.host : undefined;
+      if (!at || !host) return b;
+      const p = mineIn((await fightsOf(at.code)).filter((f) => f.id === at.fightId))[0]?.p;
+      return { ...b, bestAt: { ...at, host, ...(p ? { playerId: p.id } : {}) } };
+    }));
+    // Consumables over the last 4 weeks, from the fight summaries
+    const lastCodes = charRaids.filter((r) => Date.now() - new Date(r.date).getTime() <= 4 * WEEK).map((r) => r.code);
+    const recentRows = (await Promise.all(lastCodes.map(async (code) => mineIn((await fightsOf(code)).filter((f) => f.kill))))).flat();
     const base: ProfileCharacter = {
       name: c.character, realm: c.realm, status: c.status,
-      className: fromCard?.className ?? null, specName: fromCard?.specName ?? null, role: fromCard?.role ?? null,
-      level: null, itemLevel: null, healer: fromCard?.role === 'healer',
+      className: fromCard?.className ?? history?.latest?.className ?? null, specName: fromCard?.specName ?? history?.latest?.specName ?? null, role: fromCard?.role ?? null,
+      level: null, itemLevel: history?.latest?.itemLevel ?? null, healer: fromCard?.role === 'healer',
       attendance: { attended: recent8.filter(inCard).length, of: recent8.length },
       raidsAttended: cards.filter(inCard).length,
       lastRaid: null, stats: [],
       trend: await trendFor(c.character).catch(() => []),
-      bosses: history?.bosses ?? [],
+      bosses,
       goals: goals.filter((g) => g.character.toLowerCase() === key),
-      raids: (history?.raids ?? []).map((r) => ({ ...r, host: raidInfo.get(r.code)?.host ?? null, title: raidInfo.get(r.code)?.title ?? r.code })),
+      raids: charRaids,
+      overview: {
+        parse: history?.recent.parse ?? null, parseBefore: history?.before.parse ?? null,
+        deathsPerKill: history?.recent.deathsPerKill ?? null, deathsBefore: history?.before.deathsPerKill ?? null,
+        kills: history?.recent.kills ?? 0,
+        attended: recent4.filter(inCard).length, of: recent4.length,
+        consumables: consumablesPct(recentRows),
+      },
     };
     // The most recent raid this character was in, from the bot's summaries
     for (const r of raids) {
-      const fights = await fightsOf(r.code);
-      const rows = fights
-        .map((f) => ({ f, p: f.players.find((p) => p.name.toLowerCase() === key && (!c.realm || !p.server || p.server.toLowerCase() === c.realm.toLowerCase())) }))
-        .filter((x): x is { f: FightDigest; p: PlayerDigest } => !!x.p);
+      const rows = mineIn(await fightsOf(r.code));
       if (!rows.length) continue;
       const last = rows.at(-1)!.p;
       const healer = rows.filter((x) => healsMost(x.p)).length * 2 > rows.length;
@@ -153,6 +179,7 @@ export async function profileData(session: Session): Promise<ProfileData> {
       const region = realm ? await reportRegion(r.host, r.code).catch(() => null) : null;
       const level = region && realm ? await characterLevel(region, realm, c.character).catch(() => null) : null;
       const withStats = [...rows].reverse().find((x) => x.p.stats?.length)?.p;
+      const withGear = [...rows].reverse().find((x) => x.p.gear?.length)?.p;
       return {
         ...base,
         realm: c.realm ?? last.server ?? null,
@@ -163,6 +190,7 @@ export async function profileData(session: Session): Promise<ProfileData> {
         level,
         itemLevel: last.itemLevel,
         stats: withStats?.stats?.slice(0, 8) ?? [],
+        gear: withGear?.gear,
         lastRaid: {
           host: r.host, code: r.code, title: r.title, date: r.date,
           bosses: rows.length,
@@ -176,18 +204,49 @@ export async function profileData(session: Session): Promise<ProfileData> {
     return base;
   }));
 
+  const u = users?.[0] ?? {};
+  const main = typeof u.main_character === 'string' ? characters.find((c) => c.name.toLowerCase() === u.main_character.toLowerCase())?.name ?? null : null;
   return {
-    name: users?.[0]?.display_name || session.name || 'You',
-    rank: effectiveRank(session.uid, users?.[0]?.rank, me ? discordRank(me) : session.officer ? 'officer' : 'raider'),
+    name: u.display_name || session.name || 'You',
+    rank: effectiveRank(session.uid, u.rank, me ? discordRank(me) : session.officer ? 'officer' : 'raider'),
     avatar: session.avatar ? `https://cdn.discordapp.com/avatars/${session.uid}/${session.avatar}.png?size=128` : null,
     officer: me?.officer ?? session.officer,
     server: me?.guildName ?? null,
-    firstSeen: users?.[0]?.first_seen ?? null,
-    signIns: users?.[0]?.sign_ins ?? null,
-    characters,
-    visibility: visibilityOf(users?.[0]?.profile_visibility),
-    shareId: users?.[0]?.profile_share ?? null,
+    firstSeen: u.first_seen ?? null,
+    signIns: u.sign_ins ?? null,
+    // The main character first
+    characters: main ? [...characters.filter((c) => c.name === main), ...characters.filter((c) => c.name !== main)] : characters,
+    visibility: visibilityOf(u.profile_visibility),
+    shareId: u.profile_share ?? null,
+    mainCharacter: main,
+    goalDms: u.goal_dms !== false,
   };
+}
+
+/** Kills with a flask (or elixirs) and, on fights long enough to need one, a potion. Null when none were read in full. */
+function consumablesPct(rows: { f: FightDigest; p: PlayerDigest }[]): number | null {
+  const judged = rows.filter(({ p }) => p.consumes || p.potions);
+  if (!judged.length) return null;
+  const covered = judged.filter(({ f, p }) => {
+    const flask = !p.consumes || p.consumes.flask || p.consumes.elixirs > 0;
+    const pot = !p.potions || f.seconds < LIMITS.potionFight || p.potions.used.length > 0 || p.potions.prePot;
+    return flask && pot;
+  });
+  return Math.round((covered.length / judged.length) * 100);
+}
+
+/** Your main character and whether you get goal DMs. */
+export async function setProfileSettings(uid: string, claims: string[], s: { mainCharacter?: string | null; goalDms?: boolean }): Promise<{ mainCharacter: string | null; goalDms: boolean }> {
+  const patch: Record<string, unknown> = {};
+  if (s.mainCharacter !== undefined) {
+    const main = s.mainCharacter ? claims.find((c) => c.toLowerCase() === String(s.mainCharacter).toLowerCase()) : null;
+    if (s.mainCharacter && !main) throw new Error('Pick one of your own characters.');
+    patch.main_character = main ?? null;
+  }
+  if (s.goalDms !== undefined) patch.goal_dms = !!s.goalDms;
+  await rest(`site_users?discord_id=eq.${encodeURIComponent(uid)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(patch) });
+  const row = (await rest(`site_users?discord_id=eq.${encodeURIComponent(uid)}&select=main_character,goal_dms`))?.[0] ?? {};
+  return { mainCharacter: row.main_character ?? null, goalDms: row.goal_dms !== false };
 }
 
 // ---------- Who can see a profile ----------
@@ -225,8 +284,13 @@ export async function sharedProfile(id: string, viewer: { uid: string | null; gu
       ? { error: 'This profile is only for the guild. Sign in with Discord to see it.', status: 401 }
       : { error: 'This profile is private.', status: 403 };
   }
-  const claims = await approvedClaimsFor(row.discord_id).catch(() => []);
-  const characters = await Promise.all(claims.map(async (c) => {
+  const [claims, owner] = await Promise.all([
+    approvedClaimsFor(row.discord_id).catch(() => []),
+    rest(`site_users?discord_id=eq.${encodeURIComponent(row.discord_id)}&select=*`).then((r: any[]) => r?.[0] ?? {}).catch(() => ({})),
+  ]);
+  const main = String(owner.main_character ?? '').toLowerCase();
+  const ordered = [...claims].sort((a, b) => Number(b.character.toLowerCase() === main) - Number(a.character.toLowerCase() === main));
+  const characters = await Promise.all(ordered.map(async (c) => {
     const h = await historyFor(c.character).catch(() => null);
     return {
       name: c.character,
@@ -237,6 +301,8 @@ export async function sharedProfile(id: string, viewer: { uid: string | null; gu
         .filter((b) => b.best !== null && b.best >= 75 && b.bestAt)
         .map((b) => ({ encounterId: b.encounterId, name: b.name, parse: b.best!, date: b.bestAt!.date }))
         .sort((a, b) => b.parse - a.parse),
+      // Praise only: nothing about attendance or goals
+      milestones: milestones({ bosses: h?.bosses ?? [], raids: (h?.raids ?? []).map((r) => ({ ...r, title: r.code })) }).filter((m) => !m.key.startsWith('clean-')),
     };
   }));
   return { own, visibility, characters };

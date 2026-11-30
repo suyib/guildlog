@@ -1,10 +1,10 @@
 // A profile's share link (/c/<id>): what others see. Only each character's best parse on each boss
-// (75 and up): praise, never averages, deaths or advice. Who can open it is up to its owner
+// (75 and up) and their milestones: praise, never averages, deaths or advice. Who can open it is up to its owner
 // (private, the guild, or anyone with the link); anyone not signed in gets a read-only page.
 import { useEffect, useState } from 'react';
 import type { SharedProfile } from '../../server/types';
 import { loadMe, loadSharedProfile, setPublicView } from '../api';
-import { ClassIcon, EmptyNote, classCss, parseCss } from './icons';
+import { ClassIcon, EmptyNote, GameIcon, classCss, parseCss } from './icons';
 
 const spaced = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1 $2');
 const LABEL = { private: 'Private', guild: 'Guild', public: 'Anyone with the link' } as const;
@@ -76,6 +76,16 @@ export default function SharedProfilePage({ id }: { id: string }) {
               </table>
             </div>
           ) : <p className="muted small">No parses of 75 or more yet.</p>}
+          {c.milestones.length > 0 && (
+            <div className="milestones">
+              {c.milestones.map((m) => (
+                <div key={m.key} className="ach">
+                  <span className="ach-badge"><GameIcon file={m.icon} size={40} /></span>
+                  <div className="ach-text"><div className="ach-name">{m.title}</div><div className="ach-sub">{m.sub}</div></div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       ))}
     </>

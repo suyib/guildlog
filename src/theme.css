@@ -371,7 +371,7 @@ button.secondary:hover:not(:disabled) { background: rgba(var(--primary-tint), 0.
   font: 600 13px var(--font-sans); letter-spacing: 0.01em;
 }
 .comp-chip:hover:not(:disabled) { background: var(--hover); }
-.link-button { height: auto; padding: 0; background: transparent; border: 0; font: inherit; font-weight: 600; }
+.link-button { height: auto; padding: 0; background: transparent; border: 0; font: inherit; font-weight: 600; color: var(--link); }
 .link-button:hover:not(:disabled) { background: transparent; text-decoration: underline; }
 
 /* ---------- Cooldowns, facts, survival ---------- */
@@ -727,7 +727,28 @@ label.button:focus-within { outline: 2px solid var(--primary-light); outline-off
 .char-hero-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; color: var(--ink-2); font-size: 13px; }
 .char-hero-side { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .char-hero-side select { width: auto; min-width: 160px; }
-.char-basics progress.bar { width: 100%; height: 6px; }
+.stack { display: flex; flex-direction: column; gap: var(--space); min-width: 0; }
+.milestones { display: grid; gap: 8px; }
+.milestones .ach { padding: 8px 12px; }
+.milestones .ach-name { font-size: 15px; }
+.milestones .ach-badge img { border-radius: 50%; }
+/* The next thing to work on, from "room to improve" */
+.next-up { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: var(--radius-card); background: var(--warn-bg); border: 1px solid var(--gold-dim); }
+.next-up > .glyph { flex: none; stroke: var(--gold); margin-top: 2px; }
+.next-up strong { color: var(--gold); }
+.inline-md, .inline-md p { display: inline; margin: 0; }
+/* Goals: suggestions, and the target with its unit */
+.suggest { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px dashed var(--gold-dim); border-radius: 12px; }
+.goal-form input[type='number'] { width: 72px; }
+/* Settings rows */
+.setting-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 4px 0 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.setting-row select { width: auto; min-width: 160px; }
+/* Gear: item level raid by raid, yours over the raid's */
+.ilvl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ilvl-list li { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: center; }
+.ilvl-bars { display: grid; gap: 3px; }
+.ilvl-bars progress.bar { width: 100%; height: 8px; }
+.ilvl-bars progress.bar.raid { height: 4px; color: var(--ink-4); }
 .char-last .button { margin-top: 6px; }
 .char-stats { display: flex; flex-wrap: wrap; gap: 4px; }
 

@@ -7,6 +7,7 @@ import type { YourRaid } from '../../server/types';
 import { loadYourRaid } from '../api';
 import { raidAchievements } from '../achievements';
 import { mmss, n0 } from '../format';
+import { goalText } from '../../server/milestones';
 import { go, hashParam } from '../url';
 import { EmbedFields, MdBlock } from './Embed';
 import { useHome } from './Home';
@@ -147,9 +148,8 @@ export default function YourRaidPage() {
               {d.lookingAtSomeoneElse ? <p className="muted small">Goals are only shown to their owner.</p> : d.goals.filter((g) => !g.achievedAt).length ? (
                 <ul className="goal-list">
                   {d.goals.filter((g) => !g.achievedAt).map((g) => {
-                    const tonight = d.bosses.filter((b) => !g.encounterId || b.encounterId === g.encounterId).map((b) => b.parse ?? 0);
-                    const best = tonight.length ? Math.round(Math.max(...tonight)) : null;
-                    return <li key={g.id}><span><strong className={parseCss(g.target)}>{g.target}+</strong> on {g.encounter ?? 'any boss'}</span><span className="muted small">{best === null ? 'not fought' : best >= g.target ? 'reached!' : `best tonight ${best}, ${g.target - best} to go`}</span></li>;
+                    const fought = d.bosses.filter((b) => !g.encounterId || b.encounterId === g.encounterId);
+                    return <li key={g.id}><span>{goalText(g)}</span><span className="muted small">{fought.length ? tonightFor(g, fought) : 'not fought'}</span></li>;
                   })}
                 </ul>
               ) : <p className="muted small">No goals yet. <a href={`/#/me?character=${encodeURIComponent(d.character)}&tab=progress`}>Set one on your profile.</a></p>}
@@ -172,6 +172,22 @@ export default function YourRaidPage() {
       <p className="muted small">The same pages the bot sends you by DM after a raid.</p>
     </div>
   );
+}
+
+/** How tonight went for one goal: the best parse, the deaths, or the active time. */
+function tonightFor(g: YourRaid['goals'][number], bosses: YourRaid['bosses']): string {
+  if (g.kind === 'deaths') {
+    const deaths = bosses.reduce((t, b) => t + b.deaths, 0);
+    return deaths <= g.target ? `${deaths} tonight: reached!` : `${deaths} tonight`;
+  }
+  if (g.kind === 'active') {
+    const known = bosses.map((b) => b.activePct).filter((v): v is number => v !== null);
+    if (!known.length) return 'not read yet';
+    const v = Math.round(known.reduce((t, x) => t + x, 0) / known.length);
+    return v >= g.target ? `${v}% tonight: reached!` : `${v}% tonight, ${g.target - v} to go`;
+  }
+  const best = Math.round(Math.max(...bosses.map((b) => b.parse ?? 0)));
+  return best >= g.target ? 'reached!' : `best tonight ${best}, ${g.target - best} to go`;
 }
 
 function Delta({ v, pct = false }: { v: number; pct?: boolean }) {
