@@ -14,6 +14,8 @@
 //   GET ?view=perfchar&…&character=        the same for one character, with who claimed them and the officer note
 //   POST { perfDm: { range, host?, raid?, character? } }  …and sent to them as a DM
 //   GET ?view=myperf&range=…&character=     anyone signed in with Discord: the same for a character they've claimed, worded for them
+//   GET ?view=char&id=<share id>            a profile's share link: bests only; open without signing in when its owner made it public
+//   POST { visibility: private|guild|public }  anyone signed in with Discord: who can see their profile
 import { waitUntil } from '@vercel/functions';
 import { archiveNow, checkRaid, deleteRaid, forgetFights, isListed, listRaids, registerRaid, rereadRaid } from '../server/archive.js';
 import { rest } from '../server/db.js';
@@ -21,7 +23,7 @@ import { json, readSession, requireSession } from '../server/auth.js';
 import { bossRanks } from '../server/bossRanks.js';
 import { addGoal, removeGoal } from '../server/goals.js';
 import { approvedClaimsFor } from '../server/discord/store.js';
-import { homeData, profileData } from '../server/home.js';
+import { homeData, profileData, setVisibility, sharedProfile, visibilityOf } from '../server/home.js';
 import { auditTask } from '../server/discord/audit.js';
 import { liveRank, requireAbility, requireOfficer, requireRank } from '../server/officers.js';
 import { can } from '../server/ranks.js';
@@ -32,6 +34,8 @@ import { parseReportUrl } from '../server/wcl.js';
 export const maxDuration = 60;
 
 export async function GET(req: Request): Promise<Response> {
+  // A profile's share link answers before the sign-in check: it decides itself who may see it
+  if (new URL(req.url).searchParams.get('view') === 'char') return charView(req);
   const denied = await requireSession(req);
   if (denied) return denied;
   try {
@@ -97,8 +101,18 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function POST(req: Request): Promise<Response> {
   const started = Date.now();
-  const body = (await req.json().catch(() => ({}))) as { url?: string; delete?: string; read?: string; fresh?: boolean; goal?: Parameters<typeof addGoal>[1]; removeGoal?: string; perfDm?: { range?: string; host?: string; raid?: string; character?: string } };
+  const body = (await req.json().catch(() => ({}))) as { url?: string; delete?: string; read?: string; fresh?: boolean; goal?: Parameters<typeof addGoal>[1]; removeGoal?: string; visibility?: string; perfDm?: { range?: string; host?: string; raid?: string; character?: string } };
   if (body.goal || body.removeGoal) return goal(req, body);
+  if (body.visibility !== undefined) {
+    const session = await readSession(req.headers.get('cookie'), process.env.SESSION_SECRET!);
+    if (!session?.uid) return json({ error: 'Sign in with Discord to change this.' }, 403);
+    if (!['private', 'guild', 'public'].includes(String(body.visibility))) return json({ error: 'Pick private, guild or public.' }, 400);
+    try {
+      return json(await setVisibility(session.uid, visibilityOf(body.visibility)));
+    } catch (e) {
+      return json({ error: (e as Error).message }, 400);
+    }
+  }
   if (body.perfDm) {
     const check = await requireAbility(req, 'lookup');
     if ('denied' in check) return check.denied;
@@ -127,6 +141,20 @@ export async function POST(req: Request): Promise<Response> {
     return json(raid);
   } catch (e) {
     return json({ error: (e as Error).message }, 400);
+  }
+}
+
+/** A profile's share link (/c/<id>). Signed in or not; sharedProfile checks who may see it. */
+async function charView(req: Request): Promise<Response> {
+  try {
+    const id = new URL(req.url).searchParams.get('id') ?? '';
+    const session = await readSession(req.headers.get('cookie'), process.env.SESSION_SECRET!);
+    const guild = !!session && (await requireSession(req)) === null;
+    const lookup = guild && can((await liveRank(session!)).rank, 'lookup');
+    const out = await sharedProfile(id, { uid: guild ? session!.uid ?? null : null, guild, lookup });
+    return 'error' in out ? json({ error: out.error }, out.status) : json(out, 200, { 'Cache-Control': 'private, no-store' });
+  } catch (e) {
+    return json({ error: (e as Error).message }, 500);
   }
 }
 

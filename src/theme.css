@@ -714,16 +714,20 @@ label.button:focus-within { outline: 2px solid var(--primary-light); outline-off
 .profile-head img { border-radius: 50%; }
 .profile-head h1 { margin: 2px 0 6px; }
 .profile-out { margin-left: auto; }
-.char-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: var(--space); }
-.char-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 14px; background: var(--raised); border-top-width: 3px; border-top-style: solid; min-width: 0; }
-.char-card:not([class*='-border']) { border-top-color: var(--line); } /* class color on top otherwise */
 .char-head { display: flex; flex-direction: row; align-items: center; gap: 12px; }
 .char-head > img, .char-head > .kpi-icon { flex: none; }
 .char-head h3 { margin: 0; font-size: 18px; }
-.char-card > .badge { align-self: flex-start; }
-.char-card progress.bar { width: 100%; height: 6px; }
-.char-card .facts dt, .char-card .facts dd { white-space: nowrap; }
 .char-last { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+/* Profile: the character's header (class color on top), its facts, and the switcher on the right */
+.panel.char-hero { flex-direction: row; align-items: center; gap: 18px; flex-wrap: wrap; border-top: 3px solid var(--line); }
+.char-hero > img, .char-hero > .kpi-icon, .char-hero > .class-icon { flex: none; }
+.portrait.big { width: 72px; height: 72px; border-radius: 14px; }
+.char-hero-text { flex: 1 1 260px; min-width: 0; }
+.char-hero-text h1 { margin: 2px 0 4px; font-size: 28px; line-height: 1.1; }
+.char-hero-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; color: var(--ink-2); font-size: 13px; }
+.char-hero-side { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.char-hero-side select { width: auto; min-width: 160px; }
+.char-basics progress.bar { width: 100%; height: 6px; }
 .char-last .button { margin-top: 6px; }
 .char-stats { display: flex; flex-wrap: wrap; gap: 4px; }
 
@@ -996,7 +1000,6 @@ progress.pull-bar { width: 100%; height: 8px; color: var(--medium); }
 .goal-form { display: flex; gap: 8px; flex-wrap: wrap; }
 .goal-remove { color: var(--ink-3); font-weight: 400; }
 .goal-remove:hover { color: var(--high); }
-.char-progress { display: flex; flex-direction: column; gap: 2px; }
 .goal-form select { flex: 1 1 140px; }
 .goal-form input { width: 80px; }
 

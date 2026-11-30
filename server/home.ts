@@ -5,14 +5,14 @@ import { listRaids } from './archive.js';
 import { characterLevel } from './blizzard.js';
 import { dbEnabled, listHistory, rest } from './db.js';
 import { type FightDigest, type PlayerDigest, healsMost } from './discord/digest.js';
-import { claimsFor, recentRaids } from './discord/store.js';
+import { approvedClaimsFor, claimsFor, recentRaids } from './discord/store.js';
 import { reportRegion, storedDigests } from './pack.js';
-import { bossTrendsFor, trendFor } from './benchmarks.js';
+import { historyFor, trendFor } from './benchmarks.js';
 import { goalsFor } from './goals.js';
 import { rankings, roster, wclGuild, zoneProgress } from './guildPage.js';
 import { discordGuild, guildSettings } from './guildSettings.js';
 import type { Session } from './auth.js';
-import type { HomeData, ProfileCharacter, ProfileData, SavedRaid } from './types.js';
+import type { HomeData, ProfileCharacter, ProfileData, ProfileVisibility, SavedRaid, SharedProfile } from './types.js';
 import { membership } from './officers.js';
 import { discordRank, effectiveRank } from './ranks.js';
 
@@ -102,7 +102,7 @@ export async function profileData(session: Session): Promise<ProfileData> {
     claimsFor(session.uid).catch(() => []),
     raidCodes(),
     membership(session.uid, session.gid).catch(() => null),
-    rest(`site_users?discord_id=eq.${encodeURIComponent(session.uid)}&select=first_seen,sign_ins,rank,display_name`).catch(() => []),
+    rest(`site_users?discord_id=eq.${encodeURIComponent(session.uid)}&select=first_seen,sign_ins,rank,display_name,profile_visibility,profile_share`).catch(() => []),
     listRaids().catch(() => ({ raids: [] as SavedRaid[] })),
     goalsFor(session.uid).catch(() => []),
   ]);
@@ -114,9 +114,14 @@ export async function profileData(session: Session): Promise<ProfileData> {
   };
   const cards = list.raids.filter((r) => r.startTime && r.card);
   const recent8 = cards.filter((r) => Date.now() - new Date(r.startTime!).getTime() <= 8 * WEEK);
+  // Each raid's address and name, for the Raids tab
+  const raidInfo = new Map<string, { host: string; title: string }>();
+  for (const r of raids) raidInfo.set(r.code, { host: r.host, title: r.title });
+  for (const r of list.raids) raidInfo.set(r.code, { host: r.host, title: r.title ?? r.code });
 
   const characters = await Promise.all(claims.map(async (c): Promise<ProfileCharacter> => {
     const key = c.character.toLowerCase();
+    const history = await historyFor(c.character).catch(() => null);
     const inCard = (r: SavedRaid) => r.card!.raiders.find((p) => p.name.toLowerCase() === key);
     const fromCard = cards.map(inCard).find(Boolean);
     const base: ProfileCharacter = {
@@ -127,8 +132,9 @@ export async function profileData(session: Session): Promise<ProfileData> {
       raidsAttended: cards.filter(inCard).length,
       lastRaid: null, stats: [],
       trend: await trendFor(c.character).catch(() => []),
-      bosses: await bossTrendsFor(c.character).catch(() => []),
+      bosses: history?.bosses ?? [],
       goals: goals.filter((g) => g.character.toLowerCase() === key),
+      raids: (history?.raids ?? []).map((r) => ({ ...r, host: raidInfo.get(r.code)?.host ?? null, title: raidInfo.get(r.code)?.title ?? r.code })),
     };
     // The most recent raid this character was in, from the bot's summaries
     for (const r of raids) {
@@ -179,5 +185,59 @@ export async function profileData(session: Session): Promise<ProfileData> {
     firstSeen: users?.[0]?.first_seen ?? null,
     signIns: users?.[0]?.sign_ins ?? null,
     characters,
+    visibility: visibilityOf(users?.[0]?.profile_visibility),
+    shareId: users?.[0]?.profile_share ?? null,
   };
+}
+
+// ---------- Who can see a profile ----------
+
+const VISIBILITY: ProfileVisibility[] = ['private', 'guild', 'public'];
+export const visibilityOf = (v: unknown): ProfileVisibility => (VISIBILITY.includes(v as ProfileVisibility) ? (v as ProfileVisibility) : 'private');
+
+/** Change who can see your profile. The share link's ID is made the first time, and kept after. */
+export async function setVisibility(uid: string, visibility: ProfileVisibility): Promise<{ visibility: ProfileVisibility; shareId: string | null }> {
+  const row = (await rest(`site_users?discord_id=eq.${encodeURIComponent(uid)}&select=profile_share`))?.[0];
+  if (!row) throw new Error('Sign in again to change this.');
+  const shareId: string = row.profile_share ?? crypto.randomUUID();
+  await rest(`site_users?discord_id=eq.${encodeURIComponent(uid)}`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ profile_visibility: visibility, profile_share: shareId }),
+  });
+  return { visibility, shareId };
+}
+
+/**
+ * A profile from its share link, as others see it: each claimed character's best parse on each
+ * boss (75 and up), and nothing else. Who may open it depends on the owner's setting; the owner,
+ * officers, raid leaders and loot council always can.
+ */
+export async function sharedProfile(id: string, viewer: { uid: string | null; guild: boolean; lookup: boolean }): Promise<SharedProfile | { error: string; status: number }> {
+  if (!dbEnabled() || !/^[0-9a-f-]{36}$/i.test(id)) return { error: 'This profile link doesn\u2019t exist.', status: 404 };
+  const row = (await rest(`site_users?profile_share=eq.${encodeURIComponent(id)}&select=discord_id,profile_visibility`).catch(() => null))?.[0];
+  if (!row) return { error: 'This profile link doesn\u2019t exist.', status: 404 };
+  const visibility = visibilityOf(row.profile_visibility);
+  const own = !!viewer.uid && viewer.uid === row.discord_id;
+  const allowed = own || viewer.lookup || visibility === 'public' || (visibility === 'guild' && viewer.guild);
+  if (!allowed) {
+    return visibility === 'guild' && !viewer.guild
+      ? { error: 'This profile is only for the guild. Sign in with Discord to see it.', status: 401 }
+      : { error: 'This profile is private.', status: 403 };
+  }
+  const claims = await approvedClaimsFor(row.discord_id).catch(() => []);
+  const characters = await Promise.all(claims.map(async (c) => {
+    const h = await historyFor(c.character).catch(() => null);
+    return {
+      name: c.character,
+      className: h?.latest?.className ?? '',
+      specName: h?.latest?.specName ?? '',
+      itemLevel: h?.latest?.itemLevel ?? null,
+      bests: (h?.bosses ?? [])
+        .filter((b) => b.best !== null && b.best >= 75 && b.bestAt)
+        .map((b) => ({ encounterId: b.encounterId, name: b.name, parse: b.best!, date: b.bestAt!.date }))
+        .sort((a, b) => b.parse - a.parse),
+    };
+  }));
+  return { own, visibility, characters };
 }

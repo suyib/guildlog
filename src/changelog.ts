@@ -9,6 +9,16 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.51.0',
+    date: '2026-11-30',
+    changes: [
+      'Your profile has a new layout: one character at a time with a header (portrait, spec, item level, a switcher if you have more than one) and tabs.',
+      'New Raids tab: every guild raid your character was in, by month, with bosses, average and best parse and deaths. Click one for that night\u2019s pages.',
+      'Progress & goals: your parse week by week, each boss, what officers see for you and your goals, together on one tab.',
+      'Settings: choose who can see your profile. Private (the default), the guild, or anyone with the link. A share link shows only your best parse on each boss (75 and up), never averages, deaths or advice. Officers, raid leaders and loot council can always open it.',
+    ],
+  },
+  {
     version: '0.50.3',
     date: '2026-11-30',
     changes: [

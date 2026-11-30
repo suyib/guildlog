@@ -571,9 +571,45 @@ export interface ProfileCharacter {
   bosses?: BossTrend[];
   /** Their goals for this character (only ever sent to its owner). */
   goals?: PlayerGoal[];
+  /** Every guild raid they were in, newest first. */
+  raids?: CharacterRaid[];
 }
 
-export interface BossTrend { encounterId: number; name: string; first: number | null; latest: number | null; best: number | null; kills: number }
+export interface BossTrend {
+  encounterId: number; name: string; first: number | null; latest: number | null; best: number | null; kills: number;
+  /** The kill the best parse came from. */
+  bestAt?: { date: string; code: string; fightId: number };
+}
+
+/** One guild raid a character was in, for the Raids tab on their profile. */
+export interface CharacterRaid {
+  host: string | null;
+  code: string;
+  title: string;
+  date: string;
+  bosses: number;
+  avgParse: number | null;
+  best: { boss: string; parse: number | null } | null;
+  deaths: number;
+}
+
+/** Who can see someone's profile: only them (and officers), signed-in guild members, or anyone with the link. */
+export type ProfileVisibility = 'private' | 'guild' | 'public';
+
+/** A profile as others see it (the share link): praise only, never averages, deaths or advice. */
+export interface SharedProfile {
+  /** It's your own: you're seeing what others see. */
+  own: boolean;
+  visibility: ProfileVisibility;
+  characters: {
+    name: string;
+    className: string;
+    specName: string;
+    itemLevel: number | null;
+    /** Best parse on each boss, 75 and up. */
+    bests: { encounterId: number; name: string; parse: number; date: string }[];
+  }[];
+}
 
 /** A personal goal: reach this parse on a boss (or any boss). */
 export interface PlayerGoal {
@@ -596,6 +632,9 @@ export interface ProfileData {
   firstSeen: string | null;
   signIns: number | null;
   characters: ProfileCharacter[];
+  /** Who can see their profile, and its share link's ID (once they've picked guild or public). */
+  visibility: ProfileVisibility;
+  shareId: string | null;
 }
 
 /** The whole night: the raid card plus everyone's numbers across all the boss kills. */

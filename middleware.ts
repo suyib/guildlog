@@ -14,9 +14,12 @@ const BOT_ENDPOINTS = ['/api/discord'];
 // Shared analysis links (/a/<id>) open for anyone with the link, read-only: the page, and that one
 // analysis from /api/history?id=<id>. Analyses use random IDs, so they can't be guessed or listed.
 const ANALYSIS_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Profile share links (/c/<id>) the same way: the page, and that profile from /api/raids?view=char&id=<id>,
+// which shows it only if its owner made it public (or to the guild, for someone signed in).
 const isPublic = (path: string, params: URLSearchParams) =>
   path === '/terms' || path === '/privacy' || path.startsWith('/assets/') || BOT_ENDPOINTS.includes(path) ||
-  /^\/a\/[0-9a-f-]{36}\/?$/i.test(path) || (path === '/api/history' && ANALYSIS_ID.test(params.get('id') ?? ''));
+  /^\/a\/[0-9a-f-]{36}\/?$/i.test(path) || (path === '/api/history' && ANALYSIS_ID.test(params.get('id') ?? '')) ||
+  /^\/c\/[0-9a-f-]{36}\/?$/i.test(path) || (path === '/api/raids' && params.get('view') === 'char' && ANALYSIS_ID.test(params.get('id') ?? '') && [...params.keys()].length === 2);
 
 const COOKIE_NAME = 'gl_session';
 

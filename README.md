@@ -114,6 +114,8 @@ The bot runs on the same Vercel project (no extra server) as a single function, 
 
 **Personal goals.** Each raider can set up to 5 goals on their profile: a parse to reach on a boss (or any boss) with one of their own characters. When a saved raid reaches one, the bot DMs them. Needs `supabase/migrate-0.41.sql` run once.
 
+**Profile visibility.** Each person chooses who can see their profile: private (the default), the guild, or anyone with the link (`/c/<id>`, no sign-in needed). Others only ever see each character's best parse on each boss (75 and up). Officers, raid leaders and loot council can always open it. Needs `supabase/migrate-0.51.sql` run once.
+
 **Raid-night prep.** Reminders from `/remind` add a "Tonight, focus on" field: the last raid's raid-wide points to work on and the bosses that took wipes (never names).
 
 **Your night and Performance.** `#/me/raid` shows one character's raid with the bot's five DM pages (built by the same code, `personalPages` in `server/discord/pages.ts`). `#/performance` is the officers' /performance report (`server/discord/perfReport.ts`, shared with the bot). Both follow the bot's ranks: your own characters, or anyone for officers, raid leaders and loot council.

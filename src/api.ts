@@ -18,6 +18,8 @@ import type {
   Rank,
   HomeData,
   ProfileData,
+  ProfileVisibility,
+  SharedProfile,
   RaidCheck,
   RaidOverview,
   RaidsList,
@@ -73,6 +75,10 @@ export const loadHome = (days?: number) => call<HomeData>(`/api/raids?view=home$
 export const loadBossRanks = (host: string, encounter: number, metric: BossRanks['metric'], scope: BossRanks['scope']) =>
   call<BossRanks>(`/api/raids?view=boss&host=${encodeURIComponent(host)}&encounter=${encounter}&metric=${metric}&scope=${scope}`);
 export const loadProfile = () => call<ProfileData>('/api/raids?view=profile');
+/** A profile's share link (/c/<id>): bests only, if its owner lets you see it. */
+export const loadSharedProfile = (id: string) => call<SharedProfile>(`/api/raids?view=char&id=${encodeURIComponent(id)}`);
+/** Who can see your profile; makes its share link the first time. */
+export const setProfileVisibility = (visibility: ProfileVisibility) => post<{ visibility: ProfileVisibility; shareId: string | null }>('/api/raids', { visibility });
 export const loadRaids = () => call<RaidsList>('/api/raids');
 export const addRaid = (url: string) => post<SavedRaid>('/api/raids', { url });
 export const deleteRaid = (code: string) => post<{ ok: true }>('/api/raids', { delete: code });

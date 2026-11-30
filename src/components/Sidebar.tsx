@@ -5,7 +5,7 @@ import { sectionsFor, useNav } from '../nav';
 import Glyph from './Glyph';
 import { ShareButton } from './ResultView';
 
-export default function Sidebar({ page }: { page: 'analyze' | 'guild' | 'performance' | 'myraid' | 'raids' | 'rankings' | 'history' | 'admin' | 'me' | 'changelog' | 'saved' }) {
+export default function Sidebar({ page }: { page: 'analyze' | 'guild' | 'performance' | 'myraid' | 'raids' | 'rankings' | 'history' | 'admin' | 'me' | 'changelog' | 'saved' | 'shared' }) {
   const { result, section, setSection, view } = useNav();
   const [me, setMe] = useState<Me | null>(null);
   useEffect(() => {
@@ -22,7 +22,7 @@ export default function Sidebar({ page }: { page: 'analyze' | 'guild' | 'perform
       window.removeEventListener('popstate', close);
     };
   }, []);
-  const sections = sectionsFor(page === 'history' || page === 'changelog' || page === 'raids' || page === 'rankings' || page === 'admin' || page === 'me' ? null : result, view);
+  const sections = sectionsFor(page === 'history' || page === 'changelog' || page === 'raids' || page === 'rankings' || page === 'admin' || page === 'me' || page === 'shared' ? null : result, view);
 
   return (
     <aside className={`sidebar${open ? ' menu-open' : ''}`}>

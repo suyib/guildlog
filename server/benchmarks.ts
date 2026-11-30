@@ -3,7 +3,7 @@
 // read for "against the guild" on analyses and in Discord, and for trends on profiles.
 import { dbEnabled, rest } from './db.js';
 import { type FightDigest, healsMost } from './fightDigest.js';
-import type { BossTrend, GuildContext, GuildKill, TrendWeek } from './types.js';
+import type { BossTrend, CharacterRaid, GuildContext, GuildKill, TrendWeek } from './types.js';
 import type { ReportMeta } from './wcl.js';
 
 const q = encodeURIComponent;
@@ -136,18 +136,53 @@ export async function trendFor(name: string, weeks = 8): Promise<TrendWeek[]> {
   }));
 }
 
-/** A character's bosses across every guild raid: first and latest parse, best, and kills, most kills first. */
-export async function bossTrendsFor(name: string): Promise<BossTrend[]> {
-  if (!dbEnabled()) return [];
-  const rows: Pick<KillRow, 'encounter_id' | 'encounter_name' | 'healer' | 'parse' | 'hps_parse'>[] =
-    (await rest(`kill_stats?name_key=eq.${q(key(name))}&select=encounter_id,encounter_name,healer,parse,hps_parse&order=start_time.asc&limit=1000`).catch(() => null)) ?? [];
-  if (!rows.length) return [];
+export interface CharacterHistory {
+  /** Each boss: first and latest parse, best (and when), and kills, most kills first. */
+  bosses: BossTrend[];
+  /** Each guild raid they were in, newest first (host and title are filled in by the caller). */
+  raids: Omit<CharacterRaid, 'host' | 'title'>[];
+  /** From their latest kill. */
+  latest: { className: string; specName: string; itemLevel: number | null } | null;
+}
+
+/** A character's every boss kill in guild raids, read once: boss by boss and raid by raid. */
+export async function historyFor(name: string): Promise<CharacterHistory> {
+  const empty: CharacterHistory = { bosses: [], raids: [], latest: null };
+  if (!dbEnabled()) return empty;
+  const rows: Pick<KillRow, 'report_code' | 'fight_id' | 'encounter_id' | 'encounter_name' | 'start_time' | 'class_name' | 'spec_name' | 'healer' | 'parse' | 'hps_parse' | 'deaths' | 'item_level'>[] =
+    (await rest(`kill_stats?name_key=eq.${q(key(name))}&select=report_code,fight_id,encounter_id,encounter_name,start_time,class_name,spec_name,healer,parse,hps_parse,deaths,item_level&order=start_time.asc&limit=1000`).catch(() => null)) ?? [];
+  if (!rows.length) return empty;
   const healer = rows.filter((r) => r.healer).length * 2 > rows.length;
+  const parseOf = (r: (typeof rows)[number]) => {
+    const v = healer ? r.hps_parse : r.parse;
+    return v === null || v === undefined ? null : Math.round(Number(v));
+  };
   const byBoss = new Map<number, typeof rows>();
-  for (const r of rows) byBoss.set(r.encounter_id, [...(byBoss.get(r.encounter_id) ?? []), r]);
-  return [...byBoss].map(([id, list]) => {
-    const vals = list.map((r) => (healer ? r.hps_parse : r.parse)).map((v) => (v === null ? null : Math.round(Number(v))));
-    const known = vals.filter((v): v is number => v !== null);
-    return { encounterId: id, name: list[0].encounter_name, first: known[0] ?? null, latest: known.at(-1) ?? null, best: known.length ? Math.max(...known) : null, kills: list.length };
+  const byRaid = new Map<string, typeof rows>();
+  for (const r of rows) {
+    byBoss.set(r.encounter_id, [...(byBoss.get(r.encounter_id) ?? []), r]);
+    byRaid.set(r.report_code, [...(byRaid.get(r.report_code) ?? []), r]);
+  }
+  const bosses = [...byBoss].map(([id, list]): BossTrend => {
+    const known = list.filter((r) => parseOf(r) !== null);
+    const top = known.reduce<(typeof rows)[number] | null>((a, b) => (!a || parseOf(b)! > parseOf(a)! ? b : a), null);
+    return {
+      encounterId: id, name: list[0].encounter_name,
+      first: known.length ? parseOf(known[0]) : null, latest: known.length ? parseOf(known.at(-1)!) : null,
+      best: top ? parseOf(top) : null, kills: list.length,
+      ...(top ? { bestAt: { date: top.start_time, code: top.report_code, fightId: top.fight_id } } : {}),
+    };
   }).sort((a, b) => b.kills - a.kills || a.name.localeCompare(b.name));
+  const raids = [...byRaid].map(([code, list]) => {
+    const parsed = list.filter((r) => parseOf(r) !== null);
+    const top = parsed.reduce<(typeof rows)[number] | null>((a, b) => (!a || parseOf(b)! > parseOf(a)! ? b : a), null);
+    return {
+      code, date: list[0].start_time, bosses: list.length,
+      avgParse: parsed.length ? Math.round(parsed.reduce((t, r) => t + parseOf(r)!, 0) / parsed.length) : null,
+      best: top ? { boss: top.encounter_name, parse: parseOf(top) } : null,
+      deaths: list.reduce((t, r) => t + (r.deaths ?? 0), 0),
+    };
+  }).reverse();
+  const last = rows.at(-1)!;
+  return { bosses, raids, latest: { className: last.class_name, specName: last.spec_name, itemLevel: last.item_level === null ? null : Math.round(Number(last.item_level) * 10) / 10 } };
 }

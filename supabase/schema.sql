@@ -260,3 +260,10 @@ create table if not exists public.site_settings (
   updated_by text
 );
 alter table public.site_settings enable row level security;
+
+-- ---------- Profile visibility (v0.51.0) ----------
+-- Who can see someone's profile (private, guild, or anyone with the link) and its share link's ID.
+alter table public.site_users add column if not exists profile_visibility text not null default 'private';
+alter table public.site_users drop constraint if exists site_users_profile_visibility_check;
+alter table public.site_users add constraint site_users_profile_visibility_check check (profile_visibility in ('private', 'guild', 'public'));
+alter table public.site_users add column if not exists profile_share uuid unique;

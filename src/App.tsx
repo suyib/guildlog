@@ -12,10 +12,11 @@ import ProfilePage from './components/ProfilePage';
 import RaidsPage from './components/RaidsPage';
 import RankingsPage from './components/RankingsPage';
 import SavedPage from './components/SavedPage';
+import SharedProfilePage from './components/SharedProfilePage';
 import Sidebar from './components/Sidebar';
 import { NavProvider } from './nav';
 
-type Page = { page: 'analyze' } | { page: 'guild' } | { page: 'performance' } | { page: 'myraid' } | { page: 'history' } | { page: 'raids' } | { page: 'rankings' } | { page: 'admin' } | { page: 'me' } | { page: 'changelog' } | { page: 'saved'; id: string };
+type Page = { page: 'analyze' } | { page: 'guild' } | { page: 'performance' } | { page: 'myraid' } | { page: 'history' } | { page: 'raids' } | { page: 'rankings' } | { page: 'admin' } | { page: 'me' } | { page: 'changelog' } | { page: 'saved'; id: string } | { page: 'shared'; id: string };
 /** A page and the address it came from: a page opens afresh when Back or Forward changes it. */
 type Route = Page & { key: string };
 
@@ -33,11 +34,13 @@ function pageOf(): Page {
   if (h === 'raids' || h.startsWith('raids?')) return { page: 'raids' };
   if (h === 'rankings' || h.startsWith('rankings?')) return { page: 'rankings' };
   if (h === 'admin') return { page: 'admin' };
-  if (h === 'me') return { page: 'me' };
+  if (h === 'me' || h.startsWith('me?')) return { page: 'me' };
   if (h === 'changelog') return { page: 'changelog' };
   if (h.startsWith('a/')) return { page: 'saved', id: h.slice(2) }; // older #/a/<id> links
   const m = window.location.pathname.match(/^\/a\/([0-9a-f-]{36})\/?$/i);
   if (m && !h) return { page: 'saved', id: m[1] };
+  const c = window.location.pathname.match(/^\/c\/([0-9a-f-]{36})\/?$/i);
+  if (c) return { page: 'shared', id: c[1] };
   return { page: 'analyze' };
 }
 
@@ -69,10 +72,11 @@ export default function App() {
           {route.page === 'raids' && <RaidsPage key={route.key} />}
           {route.page === 'rankings' && <RankingsPage key={route.key} />}
           {route.page === 'admin' && <AdminPage />}
-          {route.page === 'me' && <ProfilePage />}
+          {route.page === 'me' && <ProfilePage key={route.key} />}
           {route.page === 'history' && <HistoryPage />}
           {route.page === 'changelog' && <ChangelogPage />}
           {route.page === 'saved' && <SavedPage key={route.key} id={route.id} />}
+          {route.page === 'shared' && <SharedProfilePage key={route.id} id={route.id} />}
           <Footer />
         </main>
       </div>

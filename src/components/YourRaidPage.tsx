@@ -152,7 +152,7 @@ export default function YourRaidPage() {
                     return <li key={g.id}><span><strong className={parseCss(g.target)}>{g.target}+</strong> on {g.encounter ?? 'any boss'}</span><span className="muted small">{best === null ? 'not fought' : best >= g.target ? 'reached!' : `best tonight ${best}, ${g.target - best} to go`}</span></li>;
                   })}
                 </ul>
-              ) : <p className="muted small">No goals yet. <a href="/#/me">Set one on your profile.</a></p>}
+              ) : <p className="muted small">No goals yet. <a href={`/#/me?character=${encodeURIComponent(d.character)}&tab=progress`}>Set one on your profile.</a></p>}
             </section>
             <section className="panel">
               <h2 className="panel-title">Achievements</h2>
