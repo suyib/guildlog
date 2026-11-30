@@ -6,6 +6,7 @@ import type { Fight, PlayerTables } from '../server/wcl';
 import { healingFrom, seriesFrom, seriesFromSeconds, survivalFrom } from '../server/dashboard';
 import { statTooltip } from '../src/statInfo';
 import { cooldownFor, expectedCooldowns } from '../server/cooldowns';
+import { digestFromPack } from '../server/fightDigest';
 
 const fight: Fight = { id: 11, encounterID: 651, name: 'Magtheridon', startTime: 0, endTime: 177_000, kill: true, size: 25, difficulty: 3 };
 const abilities = new Map<number, string>([[1, 'Steady Shot'], [2, 'Bestial Wrath'], [3, 'Blood Fury'], [4, 'Auto Shot'], [5, 'Arcane Shot']]);
@@ -184,6 +185,20 @@ assert.deepEqual(expectedCooldowns('Warlock', 'Destruction'), []);
   assert.ok(fb.work.some((w) => w.detail === say.flaskMissing(null).detail), 'flask advice from the coach');
   assert.ok(fb.work.some((w) => w.title === say.dotsLow([{ name: 'Corruption', up: 70 }]).title), 'damage over time from the coach');
   assert.equal(asLine(say.cooldownsMissed([{ name: 'Rapid Fire', uses: 0, possible: 9 }, { name: 'Bestial Wrath', uses: 1, possible: 12 }], 'all 10 bosses')), `Rapid Fire and Bestial Wrath could be used more. Rapid Fire: never used, ready 9 times. Bestial Wrath: used once, ready 12 times (over all 10 bosses). ${ADVICE.cooldowns}`);
+}
+
+// Cooldowns in the fight summaries: counted from the fight's events when it's been read in full (the
+// casts table can leave out spells cast once), and never called unused from the table alone
+{
+  const hunter = { id: 13, name: 'Suy', type: 'Hunter', icon: 'Hunter-BeastMastery', total: 1000 };
+  const t = { damage: { data: { entries: [hunter] } }, casts: { data: { entries: [{ ...hunter, abilities: [{ name: 'Steady Shot', guid: 34120, total: 20 }] }] } } };
+  const fight = { id: 1, encounterID: 652, name: 'Moroes', kill: true, startTime: 0, endTime: 60_000 };
+  const tablesOnly = digestFromPack('fresh.warcraftlogs.com', { v: 1, fight, t } as any).players[0];
+  assert.deepEqual(tablesOnly.cooldowns, [], 'a cooldown missing from the casts table isn\u2019t called unused');
+  const full = { names: { 34120: ['Steady Shot'], 3045: ['Rapid Fire'] }, players: { 13: { casts: [[100, 3045], [200, 34120], [300, 34120]], dmg: [], pets: [], heal: [], autos: {}, buffs: { total: 60_000, auras: [] }, db: [], hb: [], tb: [], gear: [] } }, raid: [], lust: [], deaths: [] };
+  const read = digestFromPack('fresh.warcraftlogs.com', { v: 1, fight, t, full } as any).players[0];
+  assert.deepEqual(read.cooldowns.map((c) => `${c.name} ${c.uses}/${c.possible}`), ['Rapid Fire 1/1', 'Bestial Wrath 0/1']);
+  assert.deepEqual(read.casts, [{ name: 'Steady Shot', count: 2 }, { name: 'Rapid Fire', count: 1 }]);
 }
 
 console.log('\nAll analysis checks passed.');
