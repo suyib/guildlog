@@ -49,7 +49,7 @@ export interface PlayerDigest {
 }
 
 /** Bump when what's in a digest changes; stored digests are then worked out again from the stored fight. */
-export const DIGEST_VERSION = 9; // 9: unused class cooldowns count as 0 uses; 8: flasks, elixirs and food; 7: potions, DoTs, mitigation, death recaps, boss debuffs; 6: from stored fights; 5: healing; 4: pet damage as "<pet> (pet)"; 3: roles
+export const DIGEST_VERSION = 10; // 10: casts and cooldowns counted from the fight's events when read in full (the casts table can leave spells out); 9: unused class cooldowns count as 0 uses; 8: flasks, elixirs and food; 7: potions, DoTs, mitigation, death recaps, boss debuffs; 6: from stored fights; 5: healing; 4: pet damage as "<pet> (pet)"; 3: roles
 
 export interface FightDigest {
   v?: number;
@@ -67,9 +67,36 @@ export interface FightDigest {
   debuffs?: RaidDebuff[];
 }
 
-/** Big cooldowns: every one they used, plus their class's and spec's own that they never pressed (0 uses). */
-function cooldownsOf(casts: { name: string; count: number }[], className: string, specName: string, seconds: number) {
+/**
+ * Every cast they made, counted from the fight's events once it's been read in full (complete), else
+ * from Warcraft Logs' casts table. The table can leave out spells cast only once or twice (it missed
+ * nearly every Rapid Fire and Bestial Wrath in one raid), so `complete` says which it is.
+ */
+function castCounts(pack: FightPack, id: number, tableAbilities: any[]): { list: { name: string; count: number }[]; complete: boolean } {
+  const full = pack.full?.players[id];
+  if (full?.casts.length) {
+    const byName = new Map<string, number>();
+    for (const [, a] of full.casts) {
+      const name = pack.full!.names[a]?.[0];
+      if (name) byName.set(name, (byName.get(name) ?? 0) + 1);
+    }
+    const list = [...byName].filter(([name]) => !IGNORE_FOR_GAPS.has(name)).map(([name, count]) => ({ name, count }));
+    return { list: list.sort((a, b) => b.count - a.count), complete: true };
+  }
+  const list = tableAbilities
+    .filter((a) => a?.name && !IGNORE_FOR_GAPS.has(a.name))
+    .map((a) => ({ name: String(a.name), count: num(a.total) }));
+  return { list: list.sort((a, b) => b.count - a.count), complete: false };
+}
+
+/**
+ * Big cooldowns: every one they used, plus (only when every cast is known) their class's and spec's
+ * own that they never pressed (0 uses). From the casts table alone a missing cooldown may just be
+ * one the table left out, so it isn't counted as unused.
+ */
+function cooldownsOf(casts: { name: string; count: number }[], complete: boolean, className: string, specName: string, seconds: number) {
   const used = casts.filter((c) => cooldownFor(c.name) !== undefined).map((c) => ({ name: c.name, uses: c.count, possible: possibleUses(seconds, cooldownFor(c.name)!) }));
+  if (!complete) return used;
   const missing = expectedCooldowns(className, specName)
     .filter((n) => !used.some((u) => u.name.toLowerCase() === n.toLowerCase()))
     .map((n) => ({ name: n, uses: 0, possible: possibleUses(seconds, cooldownFor(n)!) }));
@@ -161,10 +188,7 @@ export function digestFromPack(host: string, pack: FightPack): FightDigest {
     const det = detail.find((x) => x.id === e.id || x.name === e.name);
     const [iconClass, iconSpec] = String(e.icon ?? '').split('-');
     const castEntry = castsBy.get(e.id);
-    const castList: { name: string; count: number }[] = ((castEntry?.abilities ?? []) as any[])
-      .filter((a) => a?.name && !IGNORE_FOR_GAPS.has(a.name))
-      .map((a) => ({ name: String(a.name), count: num(a.total) }))
-      .sort((a, b) => b.count - a.count);
+    const { list: castList, complete } = castCounts(pack, e.id, (castEntry?.abilities ?? []) as any[]);
     const sv = survivalFrom(t.taken, e.id, tankIds, raidIds);
     const ilvl = Number(det?.maxItemLevel ?? det?.minItemLevel ?? 0);
     // Gear with item names once the whole fight has been read; until then, what the pull recorded
@@ -183,7 +207,7 @@ export function digestFromPack(host: string, pack: FightPack): FightDigest {
       activePct: typeof e.activeTime === 'number' && seconds > 0 ? Math.round((e.activeTime / (seconds * 1000)) * 1000) / 10 : null,
       abilities: withPets(e).sort((a, b) => b.total - a.total).slice(0, 10),
       casts: castList.slice(0, 12),
-      cooldowns: cooldownsOf(castList, rank?.class ?? iconClass ?? e.type ?? '', rank?.spec ?? det?.specs?.[0]?.spec ?? iconSpec ?? '', seconds),
+      cooldowns: cooldownsOf(castList, complete, rank?.class ?? iconClass ?? e.type ?? '', rank?.spec ?? det?.specs?.[0]?.spec ?? iconSpec ?? '', seconds),
       deaths: recaps.get(e.id) ?? deathEntries
         .filter((x) => x.name === e.name)
         .map((x) => ({ seconds: Math.round((num(x.deathTime ?? x.timestamp) - fight.startTime) / 1000), by: x.killingBlow?.name ?? x.ability?.name ?? 'Unknown' })),

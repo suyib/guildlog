@@ -9,6 +9,20 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.50.3',
+    date: '2026-11-30',
+    changes: [
+      'Fixed: cooldowns showing as never or barely used when they were (Rapid Fire \u201c0 of 9\u201d when the log has 9 casts). Casts and cooldowns are now counted from every cast in the fight instead of Warcraft Logs\u2019 summary table, which can leave out spells cast only once or twice. Until a fight\u2019s been read in full, a cooldown missing from that table is no longer called unused. Raids already stored are recounted automatically.',
+    ],
+  },
+  {
+    version: '0.50.2',
+    date: '2026-11-27',
+    changes: [
+      'Clearer cooldown advice: instead of \u201cCooldowns left unused: Rapid Fire 0 of 9\u201d it now says \u201cRapid Fire could be used more. Rapid Fire: never used, ready 9 times (over all 10 bosses)\u201d, on the site, in DMs and in /performance.',
+    ],
+  },
+  {
     version: '0.50.1',
     date: '2026-11-27',
     changes: [

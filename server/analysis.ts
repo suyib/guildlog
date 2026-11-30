@@ -133,7 +133,8 @@ export function buildSnapshot(input: SnapshotInput): PlayerSnapshot {
   const byName = new Map<string, number[]>();
   // The class's and spec's own big cooldowns count even when never pressed ("0 of 3")
   const [who, whoSpec] = String(input.fightRow?.icon ?? '').split('-');
-  for (const name of expectedCooldowns(input.rankingRow?.class ?? who ?? actor.subType ?? '', input.rankingRow?.spec ?? whoSpec ?? '')) byName.set(name, []);
+  // (only with the cast timeline: without it, nothing can be said about what wasn't pressed)
+  if (timeline.length) for (const name of expectedCooldowns(input.rankingRow?.class ?? who ?? actor.subType ?? '', input.rankingRow?.spec ?? whoSpec ?? '')) byName.set(name, []);
   for (const e of timeline) {
     if (cooldownFor(e.name) === undefined) continue;
     if (!byName.has(e.name)) byName.set(e.name, []);
@@ -490,7 +491,7 @@ export function healingFeedback(me: PlayerSnapshot, h: Healing, ref?: PlayerSnap
 
   // Cooldowns (mana and healing cooldowns that are tracked)
   for (const c of me.cooldowns.filter((x) => x.possible > 0 && x.uses < x.possible).slice(0, 2)) {
-    work.push({ severity: 'medium', title: `${c.name}: ${c.uses} of ${c.possible} possible uses`, detail: ADVICE.cooldowns });
+    work.push({ severity: 'medium', ...say.cooldownsMissed([c]) });
   }
   if (me.cooldowns.length && me.cooldowns.every((x) => x.uses >= x.possible)) good.push(say.cooldownsOnTime());
 
