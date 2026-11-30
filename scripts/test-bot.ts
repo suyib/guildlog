@@ -559,6 +559,7 @@ delete process.env.SITE_ADMIN_IDS;
   assert.match(mineText, /was your lowest/);
   assert.match(mineText, /they averaged a parse of 94, you 59/);
   assert.match(mineText, /What to work on/);
+  assert.match(characterMessage({ label: 'the last 4 weeks', oneNight: false, minKills: 1 }, rows as any, 'Nobody', '', [], true).embeds![0].description!, /No boss kills read for you in the last 4 weeks/);
   assert.doesNotMatch(mineText, /For officers only|Agree one clear goal with them|Could use a hand/);
   process.env.SUPABASE_URL = 'https://db.example';
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_x';

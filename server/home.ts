@@ -147,7 +147,8 @@ export async function profileData(session: Session): Promise<ProfileData> {
     const lastCodes = charRaids.filter((r) => Date.now() - new Date(r.date).getTime() <= 4 * WEEK).map((r) => r.code);
     const recentRows = (await Promise.all(lastCodes.map(async (code) => mineIn((await fightsOf(code)).filter((f) => f.kill))))).flat();
     const base: ProfileCharacter = {
-      name: c.character, realm: c.realm, status: c.status,
+      // As the game writes it, not as it was typed in /claim
+      name: history?.latest?.name || c.character, realm: c.realm, status: c.status,
       className: fromCard?.className ?? history?.latest?.className ?? null, specName: fromCard?.specName ?? history?.latest?.specName ?? null, role: fromCard?.role ?? null,
       level: null, itemLevel: history?.latest?.itemLevel ?? null, healer: fromCard?.role === 'healer',
       attendance: { attended: recent8.filter(inCard).length, of: recent8.length },
@@ -182,6 +183,7 @@ export async function profileData(session: Session): Promise<ProfileData> {
       const withGear = [...rows].reverse().find((x) => x.p.gear?.length)?.p;
       return {
         ...base,
+        name: last.name || base.name,
         realm: c.realm ?? last.server ?? null,
         className: last.className || base.className,
         specName: last.specName || base.specName,
@@ -293,7 +295,7 @@ export async function sharedProfile(id: string, viewer: { uid: string | null; gu
   const characters = await Promise.all(ordered.map(async (c) => {
     const h = await historyFor(c.character).catch(() => null);
     return {
-      name: c.character,
+      name: h?.latest?.name || c.character,
       className: h?.latest?.className ?? '',
       specName: h?.latest?.specName ?? '',
       itemLevel: h?.latest?.itemLevel ?? null,

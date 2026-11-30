@@ -142,7 +142,8 @@ export interface CharacterHistory {
   /** Each guild raid they were in, newest first (host and title are filled in by the caller). */
   raids: Omit<CharacterRaid, 'host' | 'title'>[];
   /** From their latest kill. */
-  latest: { className: string; specName: string; itemLevel: number | null } | null;
+  /** From their latest kill, including their name as the game writes it ("Suy", whatever was typed in /claim). */
+  latest: { name: string; className: string; specName: string; itemLevel: number | null } | null;
   /** The last 4 weeks, and the 4 before. */
   recent: HistoryWindow;
   before: HistoryWindow;
@@ -155,8 +156,8 @@ export async function historyFor(name: string): Promise<CharacterHistory> {
   const none: HistoryWindow = { parse: null, deathsPerKill: null, kills: 0 };
   const empty: CharacterHistory = { bosses: [], raids: [], latest: null, recent: none, before: none };
   if (!dbEnabled()) return empty;
-  const rows: Pick<KillRow, 'report_code' | 'fight_id' | 'encounter_id' | 'encounter_name' | 'start_time' | 'class_name' | 'spec_name' | 'healer' | 'parse' | 'hps_parse' | 'deaths' | 'item_level'>[] =
-    (await rest(`kill_stats?name_key=eq.${q(key(name))}&select=report_code,fight_id,encounter_id,encounter_name,start_time,class_name,spec_name,healer,parse,hps_parse,deaths,item_level&order=start_time.asc&limit=1000`).catch(() => null)) ?? [];
+  const rows: Pick<KillRow, 'report_code' | 'fight_id' | 'name' | 'encounter_id' | 'encounter_name' | 'start_time' | 'class_name' | 'spec_name' | 'healer' | 'parse' | 'hps_parse' | 'deaths' | 'item_level'>[] =
+    (await rest(`kill_stats?name_key=eq.${q(key(name))}&select=report_code,fight_id,name,encounter_id,encounter_name,start_time,class_name,spec_name,healer,parse,hps_parse,deaths,item_level&order=start_time.asc&limit=1000`).catch(() => null)) ?? [];
   if (!rows.length) return empty;
   const healer = rows.filter((r) => r.healer).length * 2 > rows.length;
   const parseOf = (r: (typeof rows)[number]) => {
@@ -204,7 +205,7 @@ export async function historyFor(name: string): Promise<CharacterHistory> {
   const last = rows.at(-1)!;
   return {
     bosses, raids,
-    latest: { className: last.class_name, specName: last.spec_name, itemLevel: last.item_level === null ? null : Math.round(Number(last.item_level) * 10) / 10 },
+    latest: { name: last.name, className: last.class_name, specName: last.spec_name, itemLevel: last.item_level === null ? null : Math.round(Number(last.item_level) * 10) / 10 },
     recent: windowOf(rows.filter((r) => age(r) <= WINDOW)),
     before: windowOf(rows.filter((r) => age(r) > WINDOW && age(r) <= 2 * WINDOW)),
   };

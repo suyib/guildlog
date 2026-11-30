@@ -243,7 +243,15 @@ export function characterMessage(scope: PerfScope, rows: Row[], character: strin
   const key = character.trim().toLowerCase();
   const mine = rows.filter((r) => r.name.toLowerCase() === key);
   if (!mine.length) {
-    return { embeds: [{ title: `Performance: ${character}`.slice(0, 256), color: BRAND, description: `${character} isn\u2019t in any boss kill read for ${scope.label}. Check the spelling, or pick them from the list.` }] };
+    return {
+      embeds: [{
+        title: `Performance: ${character}`.slice(0, 256),
+        color: BRAND,
+        description: you
+          ? `No boss kills read for you in ${scope.label}. Pick a longer period, or the last raid.`
+          : `${character} isn\u2019t in any boss kill read for ${scope.label}. Check the spelling, or pick them from the list.`,
+      }],
+    };
   }
   const raid = summarize(rows, 1);
   const p = summarize(mine, 1).players[0];

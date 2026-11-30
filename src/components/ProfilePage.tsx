@@ -53,7 +53,7 @@ export default function ProfilePage() {
   if (!data) return <section className="panel home-loading" aria-busy="true"><span className="spinner" aria-hidden="true" /><span className="muted">Reading your profile&hellip;</span></section>;
 
   // Your main character first (the server sends it first)
-  const c = data.characters.find((x) => x.name === pick) ?? data.characters[0] ?? null;
+  const c = data.characters.find((x) => x.name.toLowerCase() === pick?.toLowerCase()) ?? data.characters[0] ?? null;
   const show = (t: Tab, name = c?.name ?? null) => {
     setTab(t);
     setPick(name);
@@ -64,7 +64,7 @@ export default function ProfilePage() {
   return (
     <>
       {c ? (
-        <CharacterHero c={c} main={data.mainCharacter === c.name} others={data.characters.map((x) => x.name)} onPick={(name) => show(tab, name)} />
+        <CharacterHero c={c} main={data.mainCharacter?.toLowerCase() === c.name.toLowerCase()} mainName={data.mainCharacter} all={data.characters} onPick={(name) => show(tab, name)} />
       ) : (
         <section className="panel">
           <h1>Your profile</h1>
@@ -88,7 +88,7 @@ export default function ProfilePage() {
 }
 
 /** The character's name, class and spec, with a switcher for anyone with more than one. */
-function CharacterHero({ c, main, others, onPick }: { c: ProfileCharacter; main: boolean; others: string[]; onPick: (name: string) => void }) {
+function CharacterHero({ c, main, mainName, all, onPick }: { c: ProfileCharacter; main: boolean; mainName: string | null; all: ProfileCharacter[]; onPick: (name: string) => void }) {
   const [portrait, setPortrait] = useState<string | null>(null);
   useEffect(() => {
     setPortrait(null);
@@ -113,11 +113,17 @@ function CharacterHero({ c, main, others, onPick }: { c: ProfileCharacter; main:
         </div>
       </div>
       <div className="char-hero-side">
-        {others.length > 1 && (
-          <select value={c.name} onChange={(e) => onPick(e.target.value)} aria-label="Character">
-            {others.map((n) => <option key={n} value={n}>{n}</option>)}
+        <label className="char-pick">
+          <span className="sr-only">Character</span>
+          <select value={c.name} onChange={(e) => onPick(e.target.value)} disabled={all.length < 2}>
+            {all.map((x) => (
+              <option key={x.name} value={x.name}>
+                {x.name}{x.name.toLowerCase() === mainName?.toLowerCase() ? ' (main)' : ''}{x.status !== 'approved' ? ' (waiting for approval)' : ''}
+              </option>
+            ))}
           </select>
-        )}
+          {all.length < 2 && <span className="muted small">Add another with /claim in Discord</span>}
+        </label>
         {r && c.status === 'approved' && <a className="button" href={nightLink(r.host, r.code, c.name)}>Your latest night</a>}
       </div>
     </header>
@@ -142,7 +148,7 @@ function Overview({ c, onTab }: { c: ProfileCharacter; onTab: (t: Tab) => void }
           <Kpi glyph="shield" label="Consumables" value={o.consumables === null ? '–' : `${o.consumables}%`} sub="kills with flask and potion" />
         </div>
       )}
-      {c.status === 'approved' && c.lastRaid && <NextUp name={c.name} onTab={onTab} />}
+      {c.status === 'approved' && c.lastRaid && <NextUp c={c} onTab={onTab} />}
       <div className="grid-2">
         <section className="panel">
           <h2 className="panel-title">Your bests</h2>
@@ -214,12 +220,13 @@ function Kpi({ glyph, label, value, sub, valueCls = '', change = null, lowerIsBe
 }
 
 /** The first point from "room to improve" in the report officers see, as the next thing to work on. */
-function NextUp({ name, onTab }: { name: string; onTab: (t: Tab) => void }) {
+function NextUp({ c, onTab }: { c: ProfileCharacter; onTab: (t: Tab) => void }) {
+  const name = c.name;
   const [point, setPoint] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     setPoint(null);
-    loadMyPerformance({ range: '4w' }, name).then((d) => {
+    loadMyPerformance(choiceFor(c, startRange(c)), name).then((d) => {
       const room = d.embeds.find((e) => e.title === 'Room to improve')?.description ?? '';
       const first = room.split('\n').map((l) => l.replace(/^\s*[•\-*]\s*/, '').trim()).find(Boolean);
       if (live) setPoint(first ?? null);
@@ -328,7 +335,7 @@ function ProgressTab({ c }: { c: ProfileCharacter }) {
           <BossProgress c={c} />
         </section>
       </div>
-      {c.status === 'approved' && c.lastRaid && <YourPerformance name={c.name} />}
+      {c.status === 'approved' && c.lastRaid && <YourPerformance c={c} />}
       {c.status === 'approved' && <Goals c={c} />}
     </>
   );
@@ -382,18 +389,27 @@ function BossProgress({ c }: { c: ProfileCharacter }) {
   );
 }
 
-const PERIODS: [PerfChoice['range'], string][] = [['raid', 'Last raid'], ['4w', '4 weeks'], ['8w', '8 weeks']];
+const PERIODS: [PerfChoice['range'], string][] = [['raid', 'Your last raid'], ['4w', '4 weeks'], ['8w', '8 weeks']];
+
+/**
+ * The period to read: "last raid" is this character's own latest raid (not the guild's), and the
+ * report opens on 4 weeks when they've raided in that time, else on their last raid.
+ */
+const choiceFor = (c: ProfileCharacter, range: PerfChoice['range']): PerfChoice =>
+  range === 'raid' && c.lastRaid ? { range, host: c.lastRaid.host, raid: c.lastRaid.code } : { range };
+const startRange = (c: ProfileCharacter): PerfChoice['range'] => (c.overview?.kills ? '4w' : 'raid');
 
 /** The report officers see for you on the Performance page, worded for you. */
-function YourPerformance({ name }: { name: string }) {
-  const [range, setRange] = useState<PerfChoice['range']>('4w');
+function YourPerformance({ c }: { c: ProfileCharacter }) {
+  const name = c.name;
+  const [range, setRange] = useState<PerfChoice['range']>(startRange(c));
   const [data, setData] = useState<PerformanceCharacter | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     setData(null);
     setError(null);
-    loadMyPerformance({ range }, name).then((d) => live && setData(d)).catch((e) => live && setError((e as Error).message));
+    loadMyPerformance(choiceFor(c, range), name).then((d) => live && setData(d)).catch((e) => live && setError((e as Error).message));
     return () => { live = false; };
   }, [name, range]);
   return (
@@ -625,7 +641,7 @@ function SettingsTab({ data, onChange }: { data: ProfileData; onChange: (d: Prof
           {names.length > 1 ? (
             <select value={data.mainCharacter ?? ''} disabled={busy} onChange={(e) => run(async () => {
               const r = await saveProfileSettings({ mainCharacter: e.target.value || null });
-              const main = r.mainCharacter;
+              const main = data.characters.find((c) => c.name.toLowerCase() === r.mainCharacter?.toLowerCase())?.name ?? null;
               return { mainCharacter: main, characters: main ? [...data.characters.filter((c) => c.name === main), ...data.characters.filter((c) => c.name !== main)] : data.characters };
             })} aria-label="Main character">
               <option value="">First claimed</option>

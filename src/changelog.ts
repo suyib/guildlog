@@ -9,6 +9,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.52.1',
+    date: '2026-11-30',
+    changes: [
+      'Profiles show character names as the game writes them (\u201cSuy\u201d, not \u201csuy\u201d as typed in /claim).',
+      'The character picker is always on the profile header, with your main and any claim still waiting marked. With one character it says how to add another.',
+      'What officers see for you: \u201cYour last raid\u201d is now your own last raid, and it opens there when you haven\u2019t raided in the last 4 weeks. No more \u201ccheck the spelling\u201d when a period is empty.',
+    ],
+  },
+  {
     version: '0.52.0',
     date: '2026-11-30',
     changes: [
