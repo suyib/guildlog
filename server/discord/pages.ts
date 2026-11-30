@@ -301,7 +301,7 @@ function quickSummary(rows: Rows): { good: Point[]; work: Point[] } {
   const cds = sumCooldowns(rows);
   const under = [...cds].filter(([, c]) => c.uses < c.possible);
   if (cds.size && !under.length) good.push(say.cooldownsOnTime('Used as often as the fights allowed.'));
-  if (under.length) work.push(say.cooldownsMissed(under.slice(0, 3).map(([n, c]) => `${n} ${c.uses} of ${c.possible}`)));
+  if (under.length) work.push(say.cooldownsMissed(under.slice(0, 3).map(([name, c]) => ({ name, uses: c.uses, possible: c.possible })), rows.length > 1 ? `all ${bosses(rows.length)}` : undefined));
   const extra = insightPoints(rows, false);
   work.push(...extra.work);
   good.push(...extra.good);
@@ -452,7 +452,7 @@ function rotationFields(rows: Rows, healer = false): Field[] {
   else if (h.activeAvg !== null && h.activeAvg < lo) work.push(say.activeLow(`${h.activeAvg.toFixed(1)}% on average`, healer));
   const under = [...cds].filter(([, c]) => c.uses < c.possible);
   if (cds.size && !under.length) good.push(say.cooldownsOnTime());
-  if (under.length) work.push(say.cooldownsMissed(under.slice(0, 3).map(([n, c]) => `${n} ${c.uses} of ${c.possible}`)));
+  if (under.length) work.push(say.cooldownsMissed(under.slice(0, 3).map(([name, c]) => ({ name, uses: c.uses, possible: c.possible })), rows.length > 1 ? `all ${bosses(rows.length)}` : undefined));
   for (const [name, v] of [...mine.perMinute].sort((a, b) => b[1] - a[1]).slice(0, 6)) {
     const other = peerCpm.get(name);
     if (other !== undefined && other >= 1 && v < other * 0.8) work.push({ title: `Fewer ${name} casts`, detail: `${v.toFixed(1)} a minute against ${other.toFixed(1)} for others of your spec.` });
@@ -659,7 +659,7 @@ function healerQuickSummary(rows: Rows): { good: Point[]; work: Point[] } {
   const cds = sumCooldowns(rows);
   const under = [...cds].filter(([, c]) => c.uses < c.possible);
   if (cds.size && !under.length) good.push(say.cooldownsOnTime('Used as often as the fights allowed.'));
-  if (under.length) work.push(say.cooldownsMissed(under.slice(0, 3).map(([n, c]) => `${n} ${c.uses} of ${c.possible}`)));
+  if (under.length) work.push(say.cooldownsMissed(under.slice(0, 3).map(([name, c]) => ({ name, uses: c.uses, possible: c.possible })), rows.length > 1 ? `all ${bosses(rows.length)}` : undefined));
   const extra = insightPoints(rows, true);
   work.push(...extra.work);
   good.push(...extra.good);

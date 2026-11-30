@@ -67,6 +67,13 @@ export interface Point { title: string; detail: string }
 
 const pc = (v: number) => `${Math.round(v)}%`;
 
+/** A cooldown that wasn't used as often as it could have been: uses, and how many times it was ready. */
+export interface CooldownUse { name: string; uses: number; possible: number; where?: string }
+
+const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+/** "Rapid Fire on Gruul: never used, ready 3 times" / "Bestial Wrath: used once, ready 12 times" */
+export const cooldownUse = (c: CooldownUse) => `${c.name}${c.where ? ` on ${c.where}` : ''}: ${c.uses ? `used ${times(c.uses)}` : 'never used'}, ready ${times(c.possible)}`;
+
 /** "a, b and c" */
 export const listed = (xs: string[]) => (xs.length > 2 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs.join(' and '));
 
@@ -78,7 +85,14 @@ export const say = {
     detail: `Aim for ${healer ? LIMITS.healerActiveGood : LIMITS.activeGood}% or more. ${healer ? ADVICE.activeHealer : ADVICE.active}`,
   }),
   activeGood: (active: string): Point => ({ title: `Active ${active}`, detail: 'Almost no time spent not casting.' }),
-  cooldownsMissed: (list: string[]): Point => ({ title: `Cooldowns left unused: ${listed(list)}`, detail: ADVICE.cooldowns }),
+  /** Cooldowns used less often than they were ready; `over` says what the counts cover ("all 10 bosses"). */
+  cooldownsMissed: (list: CooldownUse[], over?: string, more = 0): Point => {
+    const names = [...new Set(list.map((c) => c.name))];
+    return {
+      title: `${listed(names.length > 3 ? [...names.slice(0, 3), 'others'] : names)} could be used more`,
+      detail: `${list.map(cooldownUse).join('. ')}${more ? `. ${more} more like this` : ''}${over ? ` (over ${over})` : ''}. ${ADVICE.cooldowns}`,
+    };
+  },
   cooldownsOnTime: (detail = 'Every tracked cooldown used as often as the fight allowed.'): Point => ({ title: 'Cooldowns on time', detail }),
   potionMissed: (where: string | null, healer: boolean): Point => ({ title: where ? `No potion on ${where}` : 'No potion used', detail: ADVICE.potion(healer) }),
   prePot: (): Point => ({ title: 'Potion before the pull too', detail: ADVICE.prePot }),

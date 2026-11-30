@@ -2,7 +2,7 @@
 // out from the numbers (not a description of the chart). Kept short: the biggest thing first.
 import type { Healing, PlayerSnapshot, Survival } from '../server/types';
 import { compact, mmss } from './format';
-import { ADVICE, LIMITS } from '../server/coach';
+import { ADVICE, LIMITS, cooldownUse } from '../server/coach';
 
 const AUTO = /^(Auto Shot|Shoot|Melee|Auto Attack|Attack)$/;
 
@@ -44,7 +44,7 @@ export function cooldownTakeaway(me: PlayerSnapshot): Line[] {
   const first = Math.min(...cds.flatMap((c) => c.times).filter((t) => Number.isFinite(t)), Infinity);
   const out: Line[] = [];
   if (!missed.length) out.push(L(`Every cooldown went out as often as the fight allowed${Number.isFinite(first) ? `, the first at ${mmss(first)}` : ''}. Nothing to gain here.`, cds[0].icon));
-  else out.push(L(`${missed.map((c) => `${c.name} ${c.uses} of ${c.possible}`).join(', ')}. Each missed use is a window of extra damage you didn't get. ${ADVICE.cooldowns}`, missed[0].icon ?? iconOf(me, missed[0].name)));
+  else out.push(L(`${missed.map(cooldownUse).join('. ')}. Each missed use is a window of extra damage you didn't get. ${ADVICE.cooldowns}`, missed[0].icon ?? iconOf(me, missed[0].name)));
   if (Number.isFinite(first) && first > 10) out.push(L(`Your first cooldown was at ${mmss(first)}. ${ADVICE.cooldownsLate}`));
   return out;
 }

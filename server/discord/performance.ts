@@ -335,8 +335,8 @@ function roomToImprove(p: PerfPlayer, mine: Row[], fights: FightDigest[], raidIl
   const idle = theirs.filter((t) => !healer && t.x.activePct !== null && t.x.activePct < LIMITS.activeGood).map((t) => `${Math.round(t.x.activePct!)}% on ${t.boss}`);
   if (idle.length) out.push(asLine(say.activeLow(listed(idle))));
   // Cooldowns not used as often as the fight allowed
-  const cds = theirs.flatMap((t) => t.x.cooldowns.filter((c) => c.possible > c.uses).map((c) => `${c.name} ${c.uses} of ${c.possible} on ${t.boss}`));
-  if (cds.length) out.push(asLine(say.cooldownsMissed(cds.length > 4 ? [...cds.slice(0, 4), `${cds.length - 4} more`] : cds)));
+  const cds = theirs.flatMap((t) => t.x.cooldowns.filter((c) => c.possible > c.uses).map((c) => ({ name: c.name, uses: c.uses, possible: c.possible, where: t.boss })));
+  if (cds.length) out.push(asLine(say.cooldownsMissed(cds.slice(0, 4), undefined, Math.max(cds.length - 4, 0))));
   // Potions on longer fights (GAME CONTENT: one combat potion per fight, plus one before the pull)
   const noPot = theirs.filter((t) => t.x.potions && !t.x.potions.used.length && !t.x.potions.prePot && t.seconds >= LIMITS.potionFight).map((t) => t.boss);
   if (noPot.length) out.push(asLine(say.potionMissed(listed(noPot), healer)));

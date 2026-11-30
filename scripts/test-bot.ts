@@ -136,7 +136,7 @@ assert.equal(personalPage('overview', digest, 'Nobody', null), null);
 const quick = personalPage('summary', digest, 'Suy', null)!;
 const quickFields = Object.fromEntries(quick.embeds![0].fields!.map((f) => [f.name, f.value]));
 assert.ok(quickFields['What went well'].includes('**No deaths**'));
-assert.ok(quickFields['What to work on'].includes('Bestial Wrath 2 of 4'), 'under-used cooldowns are listed');
+assert.ok(quickFields['What to work on'].includes('Bestial Wrath: used twice, ready 4 times'), 'under-used cooldowns are listed');
 // The site's "Your raid" page shows exactly what the bot DMs
 {
   const { personalPages } = await import('../server/discord/pages');
@@ -548,7 +548,7 @@ delete process.env.SITE_ADMIN_IDS;
   const good = characterMessage({ label: 'ID 10', oneNight: false, minKills: 1 }, rows as any, 'Ilrox', '', [{ id: 1, name: 'Gruul', kill: true, seconds: 120, players: [fd({ activePct: 85, cooldowns: [{ name: 'Curse of Doom', uses: 1, possible: 2 }], potions: { used: [], prePot: false } })] }] as any);
   const room = good.embeds![1].description!;
   assert.match(room, /Active 85% on Gruul/);
-  assert.match(room, /Curse of Doom 1 of 2 on Gruul/);
+  assert.match(room, /Curse of Doom on Gruul: used once, ready twice/);
   assert.match(room, /No potion on Gruul/);
   const top = characterMessage({ label: 'ID 10', oneNight: false, minKills: 1 }, [row('Best', 'Gruul', 99.5), row('Best', 'Maulgar', 99.2)] as any, 'Best', '');
   assert.match(top.embeds![1].description!, /Parsing 99\+/);
