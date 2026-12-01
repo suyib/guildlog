@@ -9,6 +9,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.52.2',
+    date: '2026-11-30',
+    changes: [
+      'Fixed: a fight Warcraft Logs couldn\u2019t rank (its own Rankings page shows \u201cUnable to fetch data\u201d) also lost everyone\u2019s item level and gear. Rankings and player details are now asked for separately, and fights already stored fetch their missing details again.',
+      'Missing parses are asked for a second way (as parses rather than rankings) when Warcraft Logs\u2019 rankings don\u2019t answer, at most every 6 hours per fight.',
+    ],
+  },
+  {
     version: '0.52.1',
     date: '2026-11-30',
     changes: [

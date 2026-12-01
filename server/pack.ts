@@ -262,10 +262,14 @@ const trimDetails = (d: any) => {
   return { data: { playerDetails: { tanks: (pd.tanks ?? []).map(row), healers: (pd.healers ?? []).map(row), dps: (pd.dps ?? []).map(row) } } };
 };
 
-/** Stage one: the fight-wide tables (three requests at once; rankings and details are optional). */
+/**
+ * Stage one: the fight-wide tables (four requests at once; rankings and player details are optional).
+ * Rankings and details are asked for separately: Warcraft Logs answers a whole request with an error
+ * when one part fails, and a fight it can't rank would otherwise lose everyone's item level and gear too.
+ */
 async function readTables(host: string, code: string, fightId: number): Promise<PackTables> {
   const optional = (p: Promise<Record<string, any>>) => p.catch(() => ({}) as Record<string, any>);
-  const [a, b, c] = await Promise.all([
+  const [a, b, c, d] = await Promise.all([
     getTables(host, code, fightId, `
       damage: table(dataType:DamageDone, fightIDs:$fid) casts: table(dataType:Casts, fightIDs:$fid)
       taken: table(dataType:DamageTaken, fightIDs:$fid) deaths: table(dataType:Deaths, fightIDs:$fid)`, 35_000),
@@ -273,9 +277,8 @@ async function readTables(host: string, code: string, fightId: number): Promise<
       healing: table(dataType:Healing, fightIDs:$fid) interrupts: table(dataType:Interrupts, fightIDs:$fid)
       dispels: table(dataType:Dispels, fightIDs:$fid)
       debuffs: table(dataType:Debuffs, fightIDs:$fid, hostilityType:Enemies)`, 30_000),
-    optional(getTables(host, code, fightId, `
-      rankings(fightIDs:$fid, playerMetric:dps) hps: rankings(fightIDs:$fid, playerMetric:hps)
-      details: playerDetails(fightIDs:$fid, includeCombatantInfo:true)`, 25_000)),
+    optional(getTables(host, code, fightId, 'rankings(fightIDs:$fid, playerMetric:dps) hps: rankings(fightIDs:$fid, playerMetric:hps)', 25_000)),
+    optional(getTables(host, code, fightId, 'details: playerDetails(fightIDs:$fid, includeCombatantInfo:true)', 25_000)),
   ]);
   return {
     damage: entriesOf(a.damage, ['id', 'name', 'type', 'icon', 'total', 'activeTime'], ['name', 'guid', 'total', 'type', 'abilityIcon'], ['name', 'total']),
@@ -288,7 +291,7 @@ async function readTables(host: string, code: string, fightId: number): Promise<
     debuffs: ((b.debuffs?.data?.auras ?? []) as any[]).map((a) => pick(a, ['guid', 'name', 'totalUptime', 'totalUses', 'abilityIcon'])),
     rankings: trimRankings(c.rankings),
     hps: trimRankings(c.hps),
-    details: trimDetails(c.details),
+    details: trimDetails(d.details),
   };
 }
 /** Bloodlust and its versions, for the raid timeline. GAME CONTENT */
@@ -656,18 +659,36 @@ export async function getPack(host: string, code: string, ref: FightRef, want: S
 const hasRanks = (r: any) => ['tanks', 'healers', 'dps'].some((k) => (r?.data?.[0]?.roles?.[k]?.characters ?? []).some((c: any) => typeof c.rankPercent === 'number'));
 
 /**
- * Parses for a stored kill that has none. Warcraft Logs ranks a fight some time after it's
- * uploaded, so a raid saved while it was being logged can be stored without them. Asks again (two
- * small requests), at most every 6 hours per fight, and stores them once they're there.
+ * Parses (and player details) for a stored kill that has none. Warcraft Logs ranks a fight some time
+ * after it's uploaded, so a raid saved while it was being logged can be stored without them; and a
+ * fight its rankings can't answer for (its own Rankings page shows an error) used to lose the player
+ * details asked for alongside. Asks again, at most every 6 hours per fight: rankings as usual, then
+ * as parses if that fails, and the player details on their own. Stores whatever arrives.
  */
 async function backfillRanks(host: string, code: string, pack: FightPack): Promise<FightPack> {
-  if (!pack.fight.kill || hasRanks(pack.t.rankings) || (pack.ranksTriedAt && Date.now() - pack.ranksTriedAt < 6 * 3_600_000)) return pack;
+  const needRanks = !hasRanks(pack.t.rankings);
+  const needDetails = !detailRows(pack.t.details).length;
+  if (!pack.fight.kill || (!needRanks && !needDetails) || (pack.ranksTriedAt && Date.now() - pack.ranksTriedAt < 6 * 3_600_000)) return pack;
   let error: string | null = null;
-  const c = await getTables(host, code, pack.fight.id, 'rankings(fightIDs:$fid, playerMetric:dps) hps: rankings(fightIDs:$fid, playerMetric:hps)', 12_000)
+  const ask = (compare: string) => getTables(host, code, pack.fight.id, `rankings(fightIDs:$fid, playerMetric:dps${compare}) hps: rankings(fightIDs:$fid, playerMetric:hps${compare})`, 12_000)
     .catch((e) => { error = (e as Error).message || String(e); return null; });
+  let c = needRanks ? await ask('') : null;
+  if (needRanks && !(c && hasRanks(trimRankings(c.rankings)))) {
+    const parses = await ask(', compare:Parses');
+    if (parses && hasRanks(trimRankings(parses.rankings))) {
+      c = parses;
+      error = null;
+    }
+  }
+  const details = needDetails
+    ? await getTables(host, code, pack.fight.id, 'details: playerDetails(fightIDs:$fid, includeCombatantInfo:true)', 12_000).catch(() => null)
+    : null;
   const next: FightPack = { ...pack, ranksTriedAt: Date.now() };
-  if (c && hasRanks(trimRankings(c.rankings))) {
-    next.t = { ...pack.t, rankings: trimRankings(c.rankings), hps: trimRankings(c.hps) };
+  if (details && detailRows(trimDetails(details.details)).length) next.t = { ...next.t, details: trimDetails(details.details) };
+  if (!needRanks) {
+    // Only the details were missing
+  } else if (c && hasRanks(trimRankings(c.rankings))) {
+    next.t = { ...next.t, rankings: trimRankings(c.rankings), hps: trimRankings(c.hps) };
     delete next.ranksNote;
   } else {
     // Why, for the page: an error from Warcraft Logs, or an answer with nobody ranked
@@ -696,7 +717,7 @@ async function loadPack(host: string, code: string, given: FightRef, want: Stage
   const tables: Promise<FightPack> = stored
     ? Promise.resolve(stored)
     : readTables(host, code, ref.id).then(async (t) => {
-        const p: FightPack = { v: PACK_VERSION, stage: 'tables', fight: ref, t, ...(hasRanks(t.rankings) ? {} : { ranksTriedAt: Date.now() }) };
+        const p: FightPack = { v: PACK_VERSION, stage: 'tables', fight: ref, t, ...(hasRanks(t.rankings) && detailRows(t.details).length ? {} : { ranksTriedAt: Date.now() }) };
         await writePack(host, code, p, digestFromPack(host, p)).catch(() => undefined);
         return p;
       });

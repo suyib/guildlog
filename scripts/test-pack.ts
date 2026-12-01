@@ -219,12 +219,15 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_x';
 let wclDown = false;
 let eventsDown = false;
 let noSpellList = false;
+let rankingsDown = false;
 globalThis.fetch = (async (input: string | URL, init: RequestInit = {}) => {
   const url = new URL(String(input));
   if (url.hostname === 'db.example') return new Response(JSON.stringify(db(url, init)), { status: 200 });
   if (wclDown) return new Response('down', { status: 503 });
   if (url.pathname.endsWith('/oauth/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 3600 }), { status: 200 });
   const body = JSON.parse(String(init.body));
+  // Warcraft Logs answers a request with an error when its rankings for the fight can't be fetched
+  if (rankingsDown && body.query.includes('rankings(')) return new Response(JSON.stringify({ data: null, errors: [{ message: 'Unable to fetch data' }] }), { status: 200 });
   return new Response(JSON.stringify({ data: wcl(body.query, body.variables) }), { status: 200 });
 }) as typeof fetch;
 
@@ -430,6 +433,15 @@ const noList = await getPack(HOST, CODE, fightRef, 'full');
 const healNames = dashboardFromPack(noList, 2).healing!.abilities.map((a) => a.name);
 assert.deepEqual(healNames, ['Greater Heal', 'Renew'], 'healing spells named from the tables');
 noSpellList = false;
+packs.delete(`${CODE}:3`);
+await getPack(HOST, CODE, fightRef, 'full');
+
+// A fight Warcraft Logs can't rank still keeps everyone's item level and gear (asked for separately)
+rankingsDown = true;
+packs.delete(`${CODE}:3`);
+const unranked = await getPack(HOST, CODE, fightRef, 'tables');
+assert.deepEqual(rowsFromPack(unranked).map((r) => [r.name, r.rankPercent, r.itemLevel]), [['Suy', null, 117], ['Tanky', null, 110]], 'no parses, but item levels');
+rankingsDown = false;
 packs.delete(`${CODE}:3`);
 await getPack(HOST, CODE, fightRef, 'full');
 
