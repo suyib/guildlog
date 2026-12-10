@@ -1,12 +1,12 @@
 // One analysis, split into sections picked from the sidebar.
 import { useEffect, useState } from 'react';
 import { isGeneralBuff } from '../../server/buffs';
-import type { AnalysisResult, Healing, PlayerSnapshot } from '../../server/types';
+import type { AnalysisResult, Comparison, GearItem, Healing, PlayerSnapshot } from '../../server/types';
 import { loadPortrait } from '../api';
 import { compact, mmss, n0, pct } from '../format';
 import { type GlyphName, useNav } from '../nav';
 import { healingFeedback, isHealerSnapshot } from '../../server/analysis';
-import { DamageDonut, DpsChart, GearTable, StatsList } from './charts';
+import { DamageDonut, DpsChart, GearTable, QUALITY, StatsList } from './charts';
 import Feedback, { FeedbackPanels } from './Feedback';
 import BossRankLine from './BossRankLine';
 import Glyph from './Glyph';
@@ -239,7 +239,7 @@ function Overview({ result }: { result: AnalysisResult }) {
 }
 
 function CooldownList({ snapshot }: { snapshot: PlayerSnapshot }) {
-  if (snapshot.cooldowns.length === 0) return <p className="muted small">No tracked cooldowns for this class yet.</p>;
+  if (snapshot.cooldowns.length === 0) return <p className="muted small">No big cooldowns we track were cast. Bloodlust and Heroism count for the raid, not one player: the cast timeline shows when they were up.</p>;
   return (
     <ul className="cd-list">
       {snapshot.cooldowns.map((c) => (
@@ -395,7 +395,7 @@ function Rotation({ result, all }: { result: AnalysisResult; all: Row[] }) {
         <section className="panel">
           <h2 className="panel-title">Cooldowns</h2>
           <Takeaway lines={cooldownTakeaway(me)} />
-          {same.length > 1 ? (
+          {same.length > 1 && cdNames.length > 0 ? (
             <PlayerTable players={same}>
               {cdNames.map((name) => (
                 <TRow key={name} label={name} icon={icons.get(name)} cells={same.map((p) => {
@@ -404,6 +404,8 @@ function Rotation({ result, all }: { result: AnalysisResult; all: Row[] }) {
                 })} />
               ))}
             </PlayerTable>
+          ) : same.length > 1 ? (
+            <p className="muted small">Neither of you cast a big cooldown we track. Bloodlust and Heroism count for the raid, not one player: the cast timeline shows when they were up.</p>
           ) : (
             <CooldownList snapshot={me} />
           )}
@@ -426,6 +428,11 @@ function Rotation({ result, all }: { result: AnalysisResult; all: Row[] }) {
 
 function DamageView({ result }: { result: AnalysisResult }) {
   const me = result.player;
+  // Compared with someone of the same class and spec: their share and casts beside yours, and what only they used
+  const them = result.comparisons.filter((c) => c.sameClass).map((c) => c.snapshot);
+  const key = (a: PlayerSnapshot['abilities'][number]) => `${a.name}|${a.isPet ? 'pet' : 'own'}`;
+  const theirsOnly = them.flatMap((t) => t.abilities).filter((a, i, list) => !me.abilities.some((m) => key(m) === key(a)) && list.findIndex((x) => key(x) === key(a)) === i);
+  const rows = [...me.abilities, ...theirsOnly.map((a) => ({ ...a, mine: false }))] as (PlayerSnapshot['abilities'][number] & { mine?: false })[];
   const topShare = Math.max(...me.abilities.map((a) => a.share), 0.0001);
   return (
     <>
@@ -439,10 +446,24 @@ function DamageView({ result }: { result: AnalysisResult }) {
       <div className="scroll">
         <table className="grid">
           <thead>
-            <tr><th>Name</th><th className="amount-col">Amount</th><th className="r">Casts</th><th className="r">Avg hit</th><th className="r">Crit %</th><th className="r">Miss %</th></tr>
+            <tr>
+              <th>Name</th><th className="amount-col">Amount</th><th className="r">Casts</th><th className="r">Avg hit</th><th className="r">Crit %</th><th className="r">Miss %</th>
+              {them.map((t) => <th key={t.name} className="r them-col">{t.name}<br />share · casts</th>)}
+            </tr>
           </thead>
           <tbody>
-            {me.abilities.map((a) => (
+            {rows.map((a) => {
+              const theirs = them.map((t) => t.abilities.find((x) => key(x) === key(a)));
+              if (a.mine === false) {
+                return (
+                  <tr key={`theirs-${key(a)}`} className="muted">
+                    <td><span className="with-icon"><GameIcon file={a.isPet ? 'ability_hunter_pet_cat' : a.icon} />{a.name}<span className="small">(you didn&rsquo;t use it)</span></span></td>
+                    <td className="amount-col">–</td><td className="r">–</td><td className="r">–</td><td className="r">–</td><td className="r">–</td>
+                    {theirs.map((x, i) => <td key={i} className="r them-col">{x ? `${pct(x.share * 100, 1)} · ${x.casts || '–'}` : '–'}</td>)}
+                  </tr>
+                );
+              }
+              return (
               <tr key={`${a.name}-${a.id}-${a.isPet ? 'pet' : 'own'}`}>
                 <td>
                   <span className="with-icon">
@@ -462,8 +483,10 @@ function DamageView({ result }: { result: AnalysisResult }) {
                 <td className="r">{n0(a.avgHit)}</td>
                 <td className="r">{pct(a.critPct, 1)}</td>
                 <td className="r">{pct(a.missPct, 1)}</td>
+                {theirs.map((x, i) => <td key={i} className="r them-col">{x ? `${pct(x.share * 100, 1)} · ${x.casts || '–'}` : '–'}</td>)}
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -484,6 +507,8 @@ function GearView({ result }: { result: AnalysisResult }) {
       </section>
     );
   }
+  const others = result.comparisons.filter((c) => c.gear?.length || c.stats?.length);
+  if (others.length) return <GearCompare result={result} others={others} />;
   return (
     <>
       <section className="panel">
@@ -500,6 +525,78 @@ function GearView({ result }: { result: AnalysisResult }) {
       <section className="panel">
         <h2 className="panel-title">Gear</h2>
         {d.gear.length > 0 ? <GearTable gear={d.gear} /> : <p className="muted small">No gear data in this log.</p>}
+      </section>
+    </>
+  );
+}
+
+/** Gear & stats next to whoever you compared with: stat by stat, and slot by slot. */
+function GearCompare({ result, others }: { result: AnalysisResult; others: Comparison[] }) {
+  const me = result.player;
+  const mine = result.dashboard!;
+  const people = [{ name: 'You', stats: mine.stats, gear: mine.gear }, ...others.map((o) => ({ name: o.snapshot.name, stats: o.stats ?? [], gear: o.gear ?? [] }))];
+  const statNames = [...new Set(people.flatMap((p) => p.stats.map((x) => x.name)))];
+  const slots = [...new Map(people.flatMap((p) => p.gear.map((g) => [g.slot, g.slotName] as const))).entries()].sort((a, b) => a[0] - b[0]);
+  const avg = (gear: GearItem[]) => {
+    const levels = gear.map((g) => g.itemLevel).filter((v): v is number => !!v && v > 1);
+    return levels.length ? (levels.reduce((t, v) => t + v, 0) / levels.length).toFixed(1) : '–';
+  };
+  const missing = (gear: GearItem[]) => gear.filter((g) => g.enchantable && !g.enchant && !g.enchantId).length;
+  return (
+    <>
+      <section className="panel">
+        <h2 className="panel-title">Stats at the pull</h2>
+        {statNames.length ? (
+          <div className="scroll">
+            <table className="grid">
+              <thead><tr><th>Stat</th>{people.map((p) => <th key={p.name} className="r">{p.name}</th>)}</tr></thead>
+              <tbody>
+                {statNames.map((n) => (
+                  <tr key={n}><td>{n}</td>{people.map((p) => <td key={p.name} className="r">{p.stats.find((x) => x.name === n)?.value ?? '–'}</td>)}</tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <p className="muted small">No stats in this log. Warcraft Logs only records them when the logger saw the player at the pull.</p>}
+        <p className="muted small">Stats are what the log recorded at the pull, so buffs up at that moment are included.</p>
+      </section>
+      <section className="panel">
+        <h2 className="panel-title">Gear</h2>
+        <p className="muted small">
+          Average item level: {people.map((p) => `${p.name} ${avg(p.gear)}`).join(' · ')}.
+          {' '}Missing enchants: {people.map((p) => `${p.name} ${missing(p.gear)}`).join(' · ')}.
+        </p>
+        <div className="scroll">
+          <table className="grid gear gear-compare">
+            <thead><tr><th>Slot</th>{people.map((p) => <th key={p.name}>{p.name}</th>)}</tr></thead>
+            <tbody>
+              {slots.map(([slot, slotName]) => (
+                <tr key={slot}>
+                  <td className="muted">{slotName}</td>
+                  {people.map((p) => {
+                    const g = p.gear.find((x) => x.slot === slot);
+                    if (!g) return <td key={p.name} className="muted">–</td>;
+                    const q = QUALITY[g.quality ?? 1] ?? 'q-common';
+                    return (
+                      <td key={p.name}>
+                        <span className="with-icon">
+                          <span className={`item-frame ${q}`}><GameIcon file={g.icon} size={24} /></span>
+                          <span>
+                            <span className={q}>{g.name ?? `Item ${g.id}`}</span>
+                            <span className="muted small"> {g.itemLevel ?? '–'}</span>
+                            <br />
+                            <span className="small">{g.enchant ?? (g.enchantId ? `Enchant ${g.enchantId}` : g.enchantable ? <span className="no-enchant">No enchant</span> : '')}</span>
+                          </span>
+                        </span>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted small">{me.className} gear choices depend on spec and what&rsquo;s dropped so far: a different item isn&rsquo;t always a worse one.</p>
       </section>
     </>
   );

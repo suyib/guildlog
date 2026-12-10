@@ -9,6 +9,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.53.0',
+    date: '2026-12-10',
+    changes: [
+      'Comparisons go further: Damage breakdown shows the other player\u2019s share and casts beside each of your abilities, plus what only they used; Gear & stats shows both of you stat by stat and slot by slot, with average item level and missing enchants.',
+      'Cooldowns: when no tracked cooldown was cast, it says so (and that Bloodlust and Heroism count for the raid, not one player) instead of an empty table.',
+    ],
+  },
+  {
     version: '0.52.5',
     date: '2026-12-10',
     changes: [

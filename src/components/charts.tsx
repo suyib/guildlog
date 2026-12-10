@@ -11,7 +11,7 @@ import { BlankIcon, GameIcon } from './icons';
 /** Damage breakdown slices. Their colors are .slot-1 … .slot-7 and .slot-other in theme.css. */
 const MAX_SLICES = 7;
 
-const QUALITY = ['q-poor', 'q-common', 'q-uncommon', 'q-rare', 'q-epic', 'q-legendary', 'q-artifact', 'q-heirloom'];
+export const QUALITY = ['q-poor', 'q-common', 'q-uncommon', 'q-rare', 'q-epic', 'q-legendary', 'q-artifact', 'q-heirloom'];
 
 // ---------- DPS over time ----------
 

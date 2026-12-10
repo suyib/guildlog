@@ -149,6 +149,11 @@ export async function runAnalysis(
 
   const snap = (t: { host: string; code: string; fight: FightRef; actor: ActorRef }) =>
     post<PlayerSnapshot>('/api/snapshot', { host: t.host, code: t.code, fight: t.fight, actor: t.actor });
+  /** Someone else's gear and stats, for Gear & stats side by side (left out if they can't be read). */
+  const gearOf = (t: { host: string; code: string; fight: FightRef }, sourceId: number) =>
+    post<Dashboard>('/api/dashboard', { host: t.host, code: t.code, fight: t.fight, sourceId })
+      .then((d): Pick<Comparison, 'gear' | 'stats'> => ({ gear: d.gear, stats: d.stats }))
+      .catch((): Pick<Comparison, 'gear' | 'stats'> => ({}));
 
   const mePromise = step(p.actor.name, snap({ host: p.host, code: p.code, fight: p.fight, actor: p.actor }));
 
@@ -185,13 +190,15 @@ export async function runAnalysis(
       step(`${o.actor.name}: reading the other log`, post<FightPlayerRow[]>('/api/fight', { host: o.host, code: o.code, fightId: o.fight.id, fight: o.fight }))
         .then((otherRows) => {
           const row = otherRows.find((r) => r.id === o.actor.id || r.name === o.actor.name);
-          return step(o.actor.name, snap({ host: o.host, code: o.code, fight: o.fight, actor: row ? { ...o.actor, id: row.id } : o.actor }));
+          const actor = row ? { ...o.actor, id: row.id } : o.actor;
+          return Promise.all([step(o.actor.name, snap({ host: o.host, code: o.code, fight: o.fight, actor })), gearOf(o, actor.id)]);
         })
-        .then((snapshot) => ({ kind: 'other-log' as const, label, snapshot, sameClass: snapshot.className === p.actor.className })),
+        .then(([snapshot, gear]) => ({ kind: 'other-log' as const, label, snapshot, sameClass: snapshot.className === p.actor.className, ...gear })),
     );
   }
   const comparisonJobs: Promise<Comparison | null>[] = [...comparisonJobsPre, ...targets.map((t) =>
-    step(t.actor.name, snap(t)).then((snapshot) => ({ kind: t.kind, label: t.label, snapshot, sameClass: t.sameClass })),
+    Promise.all([step(t.actor.name, snap(t)), gearOf(t, rowFor(t.actor)?.id ?? t.actor.id)])
+      .then(([snapshot, gear]) => ({ kind: t.kind, label: t.label, snapshot, sameClass: t.sameClass, ...gear })),
   )];
 
   const settled = await Promise.allSettled(comparisonJobs);

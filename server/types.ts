@@ -107,6 +107,9 @@ export interface Comparison {
   snapshot: PlayerSnapshot;
   /** False when the comparison is a different class or spec (say Balance vs Feral): only general stats are compared. */
   sameClass: boolean;
+  /** Their gear and stats at the pull, for Gear & stats side by side (missing on analyses saved before v0.53.0). */
+  gear?: GearItem[];
+  stats?: { name: string; value: string }[];
 }
 
 /** Something that went well (the positive counterpart to a Finding). */

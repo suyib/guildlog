@@ -625,6 +625,11 @@ progress.uptime-bar { height: 8px; color: var(--primary-light); }
 .slot-other { fill: var(--slot-other); background: var(--slot-other); }
 
 .gear td { padding-top: 6px; padding-bottom: 6px; }
+/* Side by side: the other player's numbers set apart from yours */
+th.them-col, td.them-col { border-left: 1px solid var(--line); color: var(--ink-2); white-space: nowrap; }
+th.them-col { line-height: 1.3; }
+.gear-compare td { vertical-align: top; }
+.gear-compare td .with-icon { align-items: flex-start; }
 .no-enchant { color: var(--medium); }
 .stat-list { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0; }
 .stat-list > .stat-item { display: flex; justify-content: space-between; gap: 8px; background: var(--raised); border-radius: var(--radius-sm); padding: 8px 12px; font-size: 13px; }
