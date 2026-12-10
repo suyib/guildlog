@@ -1,7 +1,7 @@
 {
   "name": "guild-logs",
   "private": true,
-  "version": "0.52.3",
+  "version": "0.52.5",
   "type": "module",
   "scripts": {
     "dev": "vercel dev",

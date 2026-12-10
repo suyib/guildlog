@@ -9,6 +9,21 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.52.5',
+    date: '2026-12-10',
+    changes: [
+      'Analyze a log: when no one can be picked on Whole night, the Player list now says why: the log has no boss kills yet, or none of your claimed characters are in it (officers, raid leaders and loot council can pick anyone).',
+    ],
+  },
+  {
+    version: '0.52.4',
+    date: '2026-12-10',
+    changes: [
+      'Boxes side by side now end level: the last box in a shorter column grows to match (home page, Guild page, profile), and boxes in a row are all the same height.',
+      'Rows of cards that wrap (achievements, the DM pages on Your night, bug reports) widen to fill a short last row instead of leaving a gap.',
+    ],
+  },
+  {
     version: '0.52.3',
     date: '2026-12-10',
     changes: [

@@ -76,7 +76,11 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
 
   const fightPlayers = playersIn(report, fightId);
   /** On "Whole night", the people whose night you can open (their "Your night" page). */
-  const nightPlayers = fightId === OVERALL ? fightPlayers.filter((p) => nightPeople === 'all' || nightPeople.includes(p.name.toLowerCase())) : [];
+  // A whole night is built from the boss kills, so a log of wipes only has none to open
+  const hasKills = !!report?.fights.some((f) => f.kill);
+  const nightPlayers = fightId === OVERALL && hasKills ? fightPlayers.filter((p) => nightPeople === 'all' || nightPeople.includes(p.name.toLowerCase())) : [];
+  /** Why no one can be picked on Whole night, said in the (disabled) Player list. */
+  const nightNone = !hasKills ? 'Whole raid (no boss kills in this log)' : nightPeople === 'all' ? 'Whole raid' : 'Whole raid (none of your claimed characters are in this log)';
   const openNight = (name: string) => {
     if (!report) return;
     go(`/#/me/raid?host=${encodeURIComponent(report.host)}&raid=${encodeURIComponent(report.code)}&character=${encodeURIComponent(name)}`);
@@ -469,7 +473,7 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
             </label>
             <label>
               Player
-              <select value={playerId} disabled={fightId === OVERALL && !nightPlayers.length} onChange={(e) => {
+              <select value={playerId} disabled={fightId === OVERALL && !nightPlayers.length} title={fightId === OVERALL && !nightPlayers.length ? `${nightNone}. Pick a boss to analyze anyone in it; on Whole night you can open your own characters' nights (officers, raid leaders and loot council: anyone's).` : undefined} onChange={(e) => {
                 const id = e.target.value === '' ? '' : Number(e.target.value);
                 // Whole night with one person: their night, boss by boss (the "Your night" page)
                 if (fightId === OVERALL) {
@@ -480,7 +484,7 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
                 setPlayerId(id);
                 setAutoRun(true);
               }}>
-                <option value="">{fightId === OVERALL ? 'Whole raid' : 'Whole raid (fight breakdown)'}</option>
+                <option value="">{fightId === OVERALL ? (nightPlayers.length ? 'Whole raid' : nightNone) : 'Whole raid (fight breakdown)'}</option>
                 {(fightId === OVERALL ? nightPlayers : fightPlayers).map((p) => (
                   <option key={p.id} value={p.id}>{p.name} ({cls(p.className)}){fightId === OVERALL ? ': whole night' : ''}</option>
                 ))}

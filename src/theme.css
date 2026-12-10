@@ -402,7 +402,8 @@ button.secondary:hover:not(:disabled) { background: rgba(var(--primary-tint), 0.
 .panel.shared-note { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; text-align: left; }
 .shared-note > div { flex: 1 1 320px; }
 .shared-note p { margin: 4px 0 0; }
-.bug-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.bug-grid { display: flex; flex-wrap: wrap; gap: 12px; }
+.bug-grid > * { flex: 1 1 min(100%, 320px); min-width: 0; }
 .bug-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line); }
 .bug-card.resolved { opacity: 0.75; }
 .bug-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -417,6 +418,8 @@ button.secondary:hover:not(:disabled) { background: rgba(var(--primary-tint), 0.
 .roster li { display: grid; grid-template-columns: 18px minmax(0, 1fr) 32px 32px; align-items: center; gap: 8px; font-size: 13px; }
 .composition { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; }
 .home-col { display: flex; flex-direction: column; gap: var(--space); min-width: 0; }
+/* Stacked columns side by side: the last box in each grows, so both columns end level (no gap under the shorter one) */
+.home-col > :last-child, .stack > :last-child { flex: 1 1 auto; }
 .rank-grid td, .rank-grid th { padding-left: 6px; padding-right: 6px; white-space: nowrap; }
 .rank-card { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; color: inherit; text-align: center; }
 .rank-card:hover { text-decoration: none; }
@@ -846,7 +849,7 @@ a.boss-pill:hover { text-decoration: none; border-color: var(--primary-light); b
 .boss-icon { flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: var(--line); }
 .boss-pill.wipe .boss-icon { filter: grayscale(1); opacity: 0.7; }
 .raid-feedback { display: grid; gap: 6px; }
-.raid-feedback.split { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.raid-feedback.split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .boss-rank-line .zone-ranks { margin-left: 0; }
 .accordion > summary .zone-count { margin-left: auto; }
 .accordion > summary:has(.zone-count)::after { margin-left: 12px; }
@@ -966,8 +969,9 @@ progress.ptip-spell-bar::-moz-progress-bar { background: var(--gold); }
 .meter-row .icon { border-radius: 3px; }
 
 /* ---------- Achievement banners ---------- */
-.achievements { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; align-items: stretch; }
-.achievements > .link-button { justify-self: start; }
+.achievements { display: flex; flex-wrap: wrap; gap: 10px; }
+.achievements > .ach { flex: 1 1 min(100%, 320px); }
+.achievements > .link-button { flex-basis: 100%; justify-content: flex-start; }
 .ach {
   display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 10px; border-radius: 10px; min-width: 0;
   background: radial-gradient(120% 140% at 0% 50%, rgba(255, 179, 71, 0.16), transparent 55%), linear-gradient(180deg, #2b2418, #120f0b);
@@ -1092,7 +1096,9 @@ button.boss-pick.on, button.boss-pick.on:hover:not(:disabled) { border-color: va
 .stat-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--surface); }
 .stat-tile > span { font: 400 11px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
 .stat-tile > strong { font-size: 18px; }
-.embed-blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--space); align-items: start; }
+/* Wrapping rows of boxes: equal heights in a row, and a short last row widens to fill it */
+.embed-blocks { display: flex; flex-wrap: wrap; gap: var(--space); }
+.embed-blocks > * { flex: 1 1 min(100%, 380px); min-width: 0; }
 .embed-view { gap: 8px; }
 .embed-field { display: flex; flex-direction: column; gap: 4px; }
 .your-raid { display: flex; flex-direction: column; gap: var(--space); }
