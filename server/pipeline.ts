@@ -104,7 +104,18 @@ export function snapshotFromPack(host: string, code: string, pack: FightPack, ac
   const pets = p
     ? p.pets.map((x) => ({ name: x.name, entries: x.dmg.map(dmgRow) }))
     : ((tableRow(pack.t.damage)?.pets ?? []) as any[]).map((x) => ({ name: x.name, entries: [{ name: x.name, total: x.total }] }));
-  const casts = { data: { entries: ((tableRow(pack.t.casts)?.abilities ?? []) as any[]).map((a) => ({ name: a.name, total: a.total, abilityIcon: a.abilityIcon })) } };
+  // Casts: counted from every cast once the fight's been read in full (Warcraft Logs' casts table can
+  // leave out spells cast only once or twice, and with them their icons: Rapid Fire, Blood Fury…)
+  const tableCasts = ((tableRow(pack.t.casts)?.abilities ?? []) as any[]).map((a) => ({ name: a.name, total: a.total, abilityIcon: a.abilityIcon }));
+  const castCount = new Map<number, number>();
+  for (const [, a] of p?.casts ?? []) castCount.set(a, (castCount.get(a) ?? 0) + 1);
+  const casts = {
+    data: {
+      entries: castCount.size
+        ? [...castCount].map(([a, total]) => ({ name: nameOf(a), total, abilityIcon: iconOf(a) ?? tableCasts.find((t) => t.name === nameOf(a))?.abilityIcon }))
+        : tableCasts,
+    },
+  };
   const buffs = p
     ? { data: { totalTime: p.buffs.total, auras: p.buffs.auras.map(([a, up, n, bands]) => ({ name: nameOf(a), guid: a, totalUptime: up, totalUses: n, abilityIcon: iconOf(a), bands: (bands ?? []).map(([s, e]) => ({ startTime: s + fight.startTime, endTime: e + fight.startTime })) })) } }
     : { data: { auras: [] } };

@@ -119,15 +119,17 @@ export function compareLabel(key: string | undefined): string {
 }
 
 /**
- * A boss's picture from Warcraft Logs (by encounter); a plain circle if there isn't one. Classic logs
- * can use a prefixed ID (51604 for 1604) that has no picture of its own, so that falls back to the
- * plain ID. GAME CONTENT
+ * A boss's picture from Warcraft Logs (by encounter). Classic logs can use a prefixed ID (51604 for
+ * 1604) that has no picture of its own, so that falls back to the plain ID. Bosses Warcraft Logs has
+ * no picture for yet (WoW Forever's new raids) get its generic boss icon, as on its own pages, and a
+ * plain circle if even that doesn't load. GAME CONTENT
  */
 export function BossIcon({ id, size = 'normal' }: { id: number; size?: 'small' | 'normal' | 'big' }) {
   const ids = [...new Set([Math.trunc(id), Math.trunc(id) % 10000])];
+  const srcs = [...ids.map((x) => `https://assets.rpglogs.com/img/warcraft/bosses/${x}-icon.jpg`), 'https://assets.rpglogs.com/img/warcraft/icons/Boss.jpg'];
   const [tried, setTried] = useState(0);
   const cls = size === 'normal' ? 'boss-icon' : `boss-icon ${size}`;
   const px = size === 'small' ? 22 : size === 'big' ? 48 : 32;
-  if (tried >= ids.length) return <span className={cls} aria-hidden="true" />;
-  return <img key={ids[tried]} className={cls} src={`https://assets.rpglogs.com/img/warcraft/bosses/${ids[tried]}-icon.jpg`} width={px} height={px} alt="" loading="lazy" onError={() => setTried((t) => t + 1)} />;
+  if (tried >= srcs.length) return <span className={cls} aria-hidden="true" />;
+  return <img key={srcs[tried]} className={cls} src={srcs[tried]} width={px} height={px} alt="" loading="lazy" onError={() => setTried((t) => t + 1)} />;
 }

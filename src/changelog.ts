@@ -9,6 +9,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.52.3',
+    date: '2026-12-10',
+    changes: [
+      'Fixed: cooldowns like Rapid Fire and Blood Fury showed without an icon. Casts (and their icons) now come from every cast in the fight, not Warcraft Logs\u2019 casts table, which leaves out spells cast only once or twice.',
+      'Bosses Warcraft Logs has no picture for yet (the new WoW Forever raids) show its generic boss icon, as on its own pages, instead of an empty circle.',
+    ],
+  },
+  {
     version: '0.52.2',
     date: '2026-11-30',
     changes: [

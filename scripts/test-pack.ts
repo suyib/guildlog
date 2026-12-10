@@ -260,6 +260,7 @@ assert.deepEqual(rows.map((r) => [r.name, r.rankPercent, r.itemLevel]), [['Suy',
 const suy = snapshotFromPack(HOST, CODE, pack, { id: 1, name: 'Suy', className: 'Hunter' });
 assert.equal(suy.total, total(1), 'headline total is Warcraft Logs’ own (with the pet)');
 assert.equal(suy.parsePercent, 91);
+assert.equal(suy.cooldowns.find((c) => c.name === 'Rapid Fire')?.icon, 'rapid_fire.jpg', 'a cooldown\u2019s icon comes from the fight\u2019s spells when the casts table has none');
 const steady = suy.abilities.find((a) => a.name === 'Steady Shot')!;
 assert.equal(steady.hits, 59, '60 shots, one missed');
 assert.equal(steady.critPct, Math.round((15 / 59) * 1000) / 10);
