@@ -102,7 +102,8 @@ const tank = survivalFrom(taken, 1, [1, 2], ids)!;
 assert.equal(tank.abilities.find((a) => a.name === 'Cleave')?.avoidable, false, 'tank-only damage is not avoidable');
 
 // Stat tooltips explain the stat for the class
-assert.ok(statTooltip('Hit', 'Hunter')!.includes('142'));
+assert.ok(statTooltip('Hit', 'Hunter')!.includes('raid bosses'));
+assert.ok(!statTooltip('Haste', 'Hunter')!.includes('level 70'), 'no Burning Crusade numbers');
 
 // Cooldown names match regardless of case and curly apostrophes
 assert.equal(cooldownFor('bestial wrath'), 120);

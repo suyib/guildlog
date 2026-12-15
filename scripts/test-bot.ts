@@ -35,7 +35,8 @@ assert.equal((await call({ type: 1 }, true)).status, 401);
 const infoRes: any = await (await call({ type: 2, token: 't', user: { id: '1', username: 'suy' }, data: { name: 'info', options: [{ name: 'consumables', type: 1, options: [{ name: 'role', type: 3, value: 'physical' }] }] } })).json();
 assert.equal(infoRes.type, 4);
 assert.equal(infoRes.data.flags, 64);
-assert.ok(infoRes.data.embeds[0].fields.some((f: any) => f.value.includes('Relentless Assault')));
+assert.ok(infoRes.data.embeds[0].fields.some((f: any) => f.value.includes('sharpening stone')));
+assert.ok(JSON.stringify(infoRes.data.components).includes('wowhead.com/forever/search'), 'links to Wowhead\u2019s WoW Forever database');
 
 // Officer-only commands refuse everyone else
 const remind: any = await handle({ type: 2, token: 't', guild_id: 'g', channel_id: 'c', member: { user: { id: '2', username: 'x' }, roles: [], permissions: '0' }, data: { name: 'remind', options: [] } });
@@ -95,10 +96,10 @@ assert.ok(fields['What went well'].includes('Nobody died'));
 assert.ok(fields['What to work on'].includes('1 wipe along the way'));
 assert.ok(!fields['What to work on'].includes('enchant'), 'enchants stay in the DMs');
 // The site's version names nobody in what to work on, only in what went well
-const site = raidFeedback(digest.fights, { bloodlust: [] });
+const site = raidFeedback(digest.fights, {});
 assert.ok(site.work.every((p) => !p.who), 'no naming in what to work on');
 assert.deepEqual(site.good.find((p) => p.title.includes('strong'))!.who, ['Suy']);
-assert.ok(site.work.some((p) => p.title === 'No Bloodlust or Heroism'));
+assert.ok(!site.work.some((p) => /Bloodlust|Heroism/.test(p.title)), 'WoW Forever has no Bloodlust');
 // Active time: a 24-second kill (mostly run-in) and fights someone died in don't flag them as idle
 const shortFight = { ...digest.fights[0], seconds: 24, players: [{ ...player('Suy', 1500, 90), activePct: 70 }] };
 const longFight = { ...digest.fights[1], seconds: 300, players: [{ ...player('Suy', 1600, 80), activePct: 96 }] };

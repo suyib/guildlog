@@ -10,7 +10,7 @@
 // Reports' fights and players (fight 0) are stored too, and reused once the log is finished.
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { cooldownFor } from './cooldowns.js';
-import { MELEE_ID, POTION_IDS } from './gameData.js';
+import { MELEE_ID, isPotion } from './gameData.js';
 import { gearFrom } from './dashboard.js';
 import { dbEnabled, rest } from './db.js';
 import { type FightDigest, DIGEST_VERSION, digestFromPack } from './fightDigest.js';
@@ -554,8 +554,8 @@ async function readBuffs(host: string, code: string, ref: FightRef, ids: number[
         total: num(data.totalTime) || ref.endTime - ref.startTime,
         auras: ((data.auras ?? []) as any[]).filter((a) => a?.guid).map((a) => {
           if (a.name) names.set(num(a.guid), { name: String(a.name), icon: typeof a.abilityIcon === 'string' ? a.abilityIcon : undefined });
-          // Bands for Bloodlust, big cooldowns and potions (a potion's band at the pull is a pre-pot)
-          const keepBands = /^(Bloodlust|Heroism|Time Warp|Ancient Hysteria)$/.test(String(a.name)) || cooldownFor(String(a.name)) !== undefined || POTION_IDS.has(num(a.guid));
+          // Bands for big cooldowns and potions (a potion's band at the pull means one was up at the pull)
+          const keepBands = cooldownFor(String(a.name)) !== undefined || isPotion(num(a.guid), String(a.name));
           const bands = keepBands ? ((a.bands ?? []) as any[]).map((b) => [Math.round(num(b.startTime) - ref.startTime), Math.round(num(b.endTime) - ref.startTime)]) : undefined;
           return [num(a.guid), Math.round(num(a.totalUptime)), num(a.totalUses), ...(bands ? [bands] : [])] as [number, number, number, number[][]?];
         }),

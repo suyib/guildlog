@@ -33,7 +33,7 @@ const meta = {
   ] },
 };
 const ability = (id: number, name: string) => ({ gameID: id, name, icon: `${name.toLowerCase().replace(/ /g, '_')}.jpg` });
-const abilities = [ability(34120, 'Steady Shot'), ability(75, 'Auto Shot'), ability(1, 'Melee'), ability(25213, 'Greater Heal'), ability(25222, 'Renew'), ability(16, 'Gruul Slam'), ability(99, 'Cave In'), ability(2825, 'Bloodlust'), ability(3045, 'Rapid Fire'), ability(17, 'Bite'), ability(27016, 'Serpent Sting'), ability(28507, 'Haste')];
+const abilities = [ability(34120, 'Steady Shot'), ability(75, 'Auto Shot'), ability(1, 'Melee'), ability(25213, 'Greater Heal'), ability(25222, 'Renew'), ability(16, 'Gruul Slam'), ability(99, 'Cave In'), ability(2825, 'Bloodlust'), ability(3045, 'Rapid Fire'), ability(17, 'Bite'), ability(27016, 'Serpent Sting'), ability(28507, 'Haste Potion')];
 
 const ev: Record<string, any[]> = { DamageDone: [], Healing: [], DamageTaken: [], Casts: [] };
 for (let s = 0; s < 120; s++) {
@@ -133,7 +133,7 @@ function wcl(query: string, vars: any) {
   for (const m of query.matchAll(/(\w+): table\(dataType:(\w+), fightIDs:\$fid(?:, sourceID:(\d+))?[^)]*\)/g)) {
     const [, alias, kind, source] = m;
     if (kind === 'Buffs') report[alias] = { data: { totalTime: 120_000, auras: Number(source) === 1
-      ? [{ name: 'Rapid Fire', guid: 3045, totalUptime: 15_000, totalUses: 1, bands: [{ startTime: START + 6_000, endTime: START + 21_000 }] }, { name: 'Bloodlust', guid: 2825, totalUptime: 40_000, totalUses: 1, bands: [{ startTime: START + 5_000, endTime: START + 45_000 }] }, { name: 'Leader of the Pack', guid: 24932, totalUptime: 120_000, totalUses: 1, bands: [{ startTime: START, endTime: END }] }, { name: 'Haste', guid: 28507, totalUptime: 30_000, totalUses: 2, bands: [{ startTime: START, endTime: START + 14_000 }, { startTime: START + 20_000, endTime: START + 35_000 }] }]
+      ? [{ name: 'Rapid Fire', guid: 3045, totalUptime: 15_000, totalUses: 1, bands: [{ startTime: START + 6_000, endTime: START + 21_000 }] }, { name: 'Bloodlust', guid: 2825, totalUptime: 40_000, totalUses: 1, bands: [{ startTime: START + 5_000, endTime: START + 45_000 }] }, { name: 'Leader of the Pack', guid: 24932, totalUptime: 120_000, totalUses: 1, bands: [{ startTime: START, endTime: END }] }, { name: 'Haste Potion', guid: 28507, totalUptime: 30_000, totalUses: 2, bands: [{ startTime: START, endTime: START + 14_000 }, { startTime: START + 20_000, endTime: START + 35_000 }] }]
       : [] } };
     else if (kind === 'Summary') {
       summaryCalls++;
@@ -271,12 +271,12 @@ assert.equal(bite.petName, 'Silah', 'pet damage labeled as the pet’s');
 assert.equal(bite.casts, 30, 'pet uses from its own casts');
 assert.ok(suy.casts!.some((c) => c.name === 'Auto Shot' && c.auto), 'auto shots on the timeline from the swings');
 assert.equal(suy.casts!.filter((c) => c.name === 'Auto Shot').length, 120);
-assert.deepEqual(suy.windows!.map((w) => [w.name, w.start, w.end, w.kind]).sort(), [['Bloodlust', 5, 45, 'lust'], ['Rapid Fire', 6, 21, 'cooldown']]);
+assert.deepEqual(suy.windows!.map((w) => [w.name, w.start, w.end, w.kind]).sort(), [['Rapid Fire', 6, 21, 'cooldown']], 'only big cooldowns: WoW Forever has no Bloodlust');
 assert.equal(suy.deaths.length, 1);
 assert.equal(suy.deaths[0].by, 'Cave In');
 assert.deepEqual(suy.deaths[0].hits!.map((h) => [h.t, h.name, h.amount, h.from]), [[98, 'Melee', 3000, 'Gruul'], [99.5, 'Cave In', 9000, 'Gruul']], 'the last hits before dying');
 assert.equal(suy.deaths[0].healed, 1500);
-assert.deepEqual(suy.potions, { used: [{ name: 'Haste', seconds: 20 }], prePot: true }, 'pre-pot and one during the fight');
+assert.deepEqual(suy.potions, { used: [{ name: 'Haste Potion', seconds: 20 }], prePot: true }, 'pre-pot and one during the fight');
 const sting = suy.dots!.find((d) => d.name === 'Serpent Sting')!;
 assert.ok(sting.uptimePct >= 45 && sting.uptimePct <= 55, `Serpent Sting up about half the fight (${sting.uptimePct}%)`);
 assert.ok(!suy.dots!.some((d) => d.name === 'Steady Shot'), 'only ticking spells');
@@ -284,10 +284,10 @@ assert.deepEqual(suy.raidDebuffs, [{ label: 'Armor reduction (Sunder / Expose Ar
 const suyFindings = buildFindings(suy, []);
 assert.ok(suyFindings.some((f) => f.title === `Serpent Sting up ${Math.round(sting.uptimePct)}% of the time`));
 assert.ok(suyFindings.some((f) => f.title === 'Died at 1:40' && f.detail.includes('Cave In 9k, Melee 3k')), 'death recap in the finding');
-assert.ok(buildStrengths(suy, []).some((g) => g.title === 'Pre-potted and used a potion'));
+assert.ok(buildStrengths(suy, []).some((g) => g.title === 'Potion used'));
 const tanky = snapshotFromPack(HOST, CODE, pack, { id: 3, name: 'Tanky', className: 'Warrior' });
 assert.deepEqual(tanky.mitigation, { swings: 60, dodged: 6, parried: 6, missed: 0, blocked: 6, crits: 6, avoidPct: 20 });
-assert.ok(buildFindings(tanky, []).some((f) => f.title === 'Crit by the boss 6×' && f.detail.includes('490 defense')));
+assert.ok(buildFindings(tanky, []).some((f) => f.title === 'Crit by the boss 6×' && f.detail.includes('More defense')));
 assert.ok(buildFindings(tanky, []).some((f) => f.title === 'No potion used'));
 assert.ok(suy.buffs.some((b) => b.name === 'Leader of the Pack' && b.uptimePct === 100));
 
@@ -307,7 +307,6 @@ assert.equal(healer.hpsSeries.length, 120);
 assert.equal(snapshotFromPack(HOST, CODE, pack, { id: 2, name: 'Healz', className: 'Priest' }).healing?.hpsSeries.length, 0, 'no line in the snapshot (it’s in the dashboard)');
 
 const bd = breakdownFromPack(HOST, pack);
-assert.deepEqual(bd.bloodlust, [{ seconds: 5, by: 'Shammy', name: 'Bloodlust' }]);
 assert.equal(bd.dpsSeries.length, 120);
 assert.equal(bd.deaths.length, 1);
 assert.equal(bd.players.find((p) => p.name === 'Tanky')!.interrupts, 2);

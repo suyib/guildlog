@@ -10,7 +10,11 @@ const SLOT_NAMES = [
 ];
 const COSMETIC = new Set([3, 18]); // shirt, tabard
 /** Slots that can normally take a permanent enchant. */
-const ENCHANTABLE = new Set([0, 2, 4, 6, 7, 8, 9, 14, 15, 17]);
+/** Slots that take a permanent enchant. GAME CONTENT (WoW Forever: no shoulder enchants) */
+const ENCHANTABLE = new Set([0, 4, 6, 7, 8, 9, 14, 15, 17]);
+
+/** Gear as stored, with which slots take an enchant worked out again (it was stored with the rules of the day). */
+export const withEnchantSlots = (gear: GearItem[] | undefined): GearItem[] | undefined => gear?.map((g) => ({ ...g, enchantable: ENCHANTABLE.has(g.slot) }));
 
 const STAT_ORDER = [
   'Strength', 'Agility', 'Stamina', 'Intellect', 'Spirit',
@@ -274,7 +278,7 @@ export function dashboardFromPack(pack: FightPack, sourceId: number): Dashboard 
     byAbility[s].set(n, (byAbility[s].get(n) ?? 0) + amount);
   }
   return {
-    gear: p?.gear?.length ? p.gear : gearFrom(det?.combatantInfo?.gear ?? []),
+    gear: p?.gear?.length ? withEnchantSlots(p.gear)! : gearFrom(det?.combatantInfo?.gear ?? []),
     stats: statsFrom(det?.combatantInfo?.stats),
     dpsSeries: p ? seriesFromSeconds(p.db, num0(row?.total) / seconds) : [],
     survival,

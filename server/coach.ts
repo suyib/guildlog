@@ -16,9 +16,8 @@ export const LIMITS = {
   healerActiveLow: 60,
   /** Raid-wide: a player below this much active time "spent a lot of time not attacking". */
   raidIdle: 85,
-  /** Fights at least this long (seconds) need a potion; this long, a pre-pot as well. GAME CONTENT */
+  /** Fights at least this long (seconds) need a potion. GAME CONTENT (WoW Forever: no pre-potting) */
   potionFight: 90,
-  prePotFight: 150,
   /** Damage over time that's at least this share of your damage (percent) is checked. */
   dotShare: 5,
   dotLow: 80,
@@ -48,8 +47,7 @@ export const ADVICE = {
   activeHealer: 'Keeping a heal-over-time or shield rolling on the tank, or adding damage in quiet moments, helps.',
   cooldowns: 'Use them at the pull and again as soon as they’re ready, unless a big damage window is due within a few seconds.',
   cooldownsLate: 'On most bosses using them at the pull gives an extra use by the end.',
-  potion: (healer: boolean) => `One before the pull and one during the fight is free ${healer ? 'healing (a mana potion)' : 'damage'}.`,
-  prePot: 'Drinking one just before the pull gives you a second potion in a fight this long.',
+  potion: (healer: boolean) => `A potion during the fight is free ${healer ? 'healing (a mana potion)' : 'damage'}.`,
   flask: 'A flask, or a battle and guardian elixir, lasts the whole fight. `/info consumables` lists what fits each role.',
   food: 'It’s the cheapest buff there is.',
   dots: 'Refresh it just before it runs out.',
@@ -95,7 +93,6 @@ export const say = {
   },
   cooldownsOnTime: (detail = 'Every tracked cooldown used as often as the fight allowed.'): Point => ({ title: 'Cooldowns on time', detail }),
   potionMissed: (where: string | null, healer: boolean): Point => ({ title: where ? `No potion on ${where}` : 'No potion used', detail: ADVICE.potion(healer) }),
-  prePot: (): Point => ({ title: 'Potion before the pull too', detail: ADVICE.prePot }),
   flaskMissing: (where: string | null): Point => ({ title: where ? `No flask or elixir on ${where}` : 'No flask or elixir', detail: ADVICE.flask }),
   foodMissing: (where: string | null): Point => ({ title: where ? `No food buff on ${where}` : 'No food buff', detail: ADVICE.food }),
   dotsLow: (list: { name: string; up: number }[]): Point => ({

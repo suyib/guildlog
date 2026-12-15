@@ -1,14 +1,10 @@
 // What each character stat does, shown as a tooltip on "Stats at the pull".
-// GAME CONTENT (Burning Crusade for now; replace with WoW Forever's values once they're known).
-// Rating numbers are for level 70.
-
-type ClassName = 'Hunter' | 'Rogue' | 'Warrior' | 'Paladin' | 'Shaman' | 'Druid' | 'Mage' | 'Warlock' | 'Priest';
+// GAME CONTENT (WoW Forever, level 60). Its exact conversions (how much of a stat gives 1%) aren't
+// published, so these say what each stat does without the level-70 numbers they used to give.
 
 const CASTERS = new Set(['Mage', 'Warlock', 'Priest']);
 const HYBRID_CASTERS = new Set(['Paladin', 'Shaman', 'Druid']);
 
-/** Agility needed for 1% crit at level 70, by class. */
-const AGI_PER_CRIT: Partial<Record<ClassName, number>> = { Hunter: 40, Rogue: 40, Warrior: 33, Druid: 25, Shaman: 25, Paladin: 25 };
 
 function strength(cls: string): string {
   if (cls === 'Warrior' || cls === 'Paladin' || cls === 'Shaman' || cls === 'Druid') {
@@ -20,19 +16,18 @@ function strength(cls: string): string {
 }
 
 function agility(cls: string): string {
-  const crit = AGI_PER_CRIT[cls as ClassName];
-  const critPart = crit ? ` About ${crit} Agility gives 1% crit.` : '';
+  const critPart = ['Hunter', 'Rogue', 'Druid'].includes(cls) ? ' Also adds crit chance.' : '';
   if (cls === 'Hunter') return `Your best stat. Each point gives 1 ranged attack power and 1 melee attack power.${critPart} Also adds armor and dodge.`;
   if (cls === 'Rogue') return `Each point gives 1 attack power.${critPart} Also adds armor and dodge.`;
   if (cls === 'Druid') return `In Cat Form each point gives 1 attack power.${critPart} Also adds armor and dodge, which matters in Bear Form.`;
-  if (cls === 'Warrior' || cls === 'Paladin' || cls === 'Shaman') return `Adds crit chance, armor and dodge.${critPart}`;
+  if (cls === 'Warrior' || cls === 'Paladin' || cls === 'Shaman') return 'Adds crit chance, armor and dodge.';
   return 'Adds armor and a little dodge. Not useful for your damage.';
 }
 
 function intellect(cls: string): string {
   if (cls === 'Hunter') return 'Each point gives 15 mana, so you can keep shooting longer. Marksmanship hunters with Careful Aim also gain ranged attack power from it.';
   if (cls === 'Warrior' || cls === 'Rogue') return 'Does nothing for you.';
-  return 'Each point gives 15 mana and adds spell crit (about 80 Intellect for 1% at level 70).';
+  return 'Each point gives 15 mana and adds a little spell crit.';
 }
 
 function spirit(cls: string): string {
@@ -51,29 +46,29 @@ const RATING: Record<string, (cls: string) => string> = {
     cls === 'Hunter'
       ? 'Melee attack power: only matters for Raptor Strike and melee swings. Ranged attack power is what powers your shots.'
       : 'Increases melee damage: 14 attack power adds 1 damage per second to your weapon, and many abilities scale with it.',
-  'Ranged Attack Power': () => 'Powers every shot: 14 ranged attack power adds 1 damage per second, and Steady Shot and Arcane Shot scale with it directly.',
+  'Ranged Attack Power': () => 'Powers every shot: 14 ranged attack power adds 1 damage per second, and many shots scale with it directly.',
   'Spell Power': () => 'Increases the damage (and usually healing) of your spells.',
   'Spell Damage': () => 'Increases the damage of your spells.',
   Healing: () => 'Increases the healing done by your spells.',
   Crit: (cls) =>
     CASTERS.has(cls)
       ? 'Melee and ranged crit chance. Spell crit is the one that matters for you.'
-      : 'Chance for attacks to deal double damage. At level 70, about 22 crit rating gives 1%.',
-  'Spell Crit': () => 'Chance for spells to deal 150% damage (or healing). At level 70, about 22 spell crit rating gives 1%.',
+      : 'Chance for attacks to deal double damage.',
+  'Spell Crit': () => 'Chance for spells to deal 150% damage (or healing).',
   Hit: (cls) =>
     CASTERS.has(cls)
       ? 'Melee and ranged hit. Spell hit is the one that matters for you.'
-      : `Reduces misses. At level 70, about 16 hit rating gives 1%; around 142 rating (9%) stops ${cls === 'Hunter' ? 'shots' : 'special attacks'} missing raid bosses, minus any hit from talents.`,
-  'Spell Hit': () => 'Reduces resisted spells. At level 70, about 12.6 spell hit rating gives 1%; around 202 rating (16%) caps it against raid bosses, minus any hit from talents.',
+      : `Reduces misses, so fewer ${cls === 'Hunter' ? 'shots' : 'special attacks'} miss raid bosses (talents with hit count toward it).`,
+  'Spell Hit': () => 'Reduces resisted spells against raid bosses (talents with spell hit count toward it).',
   Haste: (cls) =>
     cls === 'Hunter'
-      ? 'Makes Auto Shot fire faster. At level 70, about 16 haste rating gives 1%.'
-      : 'Makes you attack faster. At level 70, about 16 haste rating gives 1%.',
-  'Spell Haste': () => 'Shortens cast times. At level 70, about 16 spell haste rating gives 1%.',
-  Expertise: () => 'Reduces the chance your melee attacks are dodged or parried. About 4 expertise rating gives 1 expertise, and each point removes 0.25%.',
+      ? 'Makes Auto Shot fire faster.'
+      : 'Makes you attack faster.',
+  'Spell Haste': () => 'Shortens cast times.',
+  Expertise: () => 'Reduces the chance your melee attacks are dodged or parried.',
   'Armor Penetration': () => 'Ignores some of the target’s armor, so physical attacks hit harder.',
   Mp5: () => 'Mana restored every 5 seconds, even while casting.',
-  Defense: () => 'Tank stat: reduces the chance to be crit, hit, and adds dodge, parry and block. Tanks need 490 defense to stop bosses critting them.',
+  Defense: () => 'Tank stat: reduces the chance to be crit, hit, and adds dodge, parry and block. Tanks need enough to stop raid bosses critting them.',
   Dodge: () => 'Chance to dodge melee attacks.',
   Parry: () => 'Chance to parry melee attacks from the front.',
   Block: () => 'Chance to block melee attacks with a shield.',

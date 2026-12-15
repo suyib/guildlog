@@ -1,7 +1,7 @@
 // Cast timeline, styled after Warcraft Logs' cast view: one row per player, a bar for every cast
 // (auto attacks included) colored by ability, and a legend to show or hide abilities.
 // Scroll to zoom, drag to pan, double-click to reset. Hovering a row shows what was cast at that
-// moment and reveals when Bloodlust/Heroism and that player's big cooldowns were up.
+// moment and reveals when that player's big cooldowns were up.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { BuffWindow, PlayerSnapshot } from '../../server/types';
 import { mmss } from '../format';
@@ -161,12 +161,10 @@ export default function Timeline({ players }: { players: Row[] }) {
               </text>
               <line x1={LABEL_W} x2={LABEL_W + PLOT_W} y1={baseline} y2={baseline} className="baseline" />
               <g clipPath={`url(#${clipId})`}>
-                {isHovered && (p.snapshot.windows ?? []).map((w, j) =>
-                  w.kind === 'lust'
-                    // Bloodlust: a band over the whole row; cooldowns: a bar under the casts, so overlaps stay readable
-                    ? <rect key={`w${j}`} x={x(w.start)} y={y} width={Math.max(1, x(w.end) - x(w.start))} height={ROW_H - 6} className="win-lust" />
-                    : <rect key={`w${j}`} x={x(w.start)} y={baseline + 1} width={Math.max(1, x(w.end) - x(w.start))} height={4} rx={2} className="win-cd" />,
-                )}
+                {/* Cooldowns: a bar under the casts, so overlaps stay readable */}
+                {isHovered && (p.snapshot.windows ?? []).map((w, j) => (
+                  <rect key={`w${j}`} x={x(w.start)} y={baseline + 1} width={Math.max(1, x(w.end) - x(w.start))} height={4} rx={2} className="win-cd" />
+                ))}
                 {p.snapshot.gaps.map((g, j) => (
                   <rect key={j} x={x(g.start)} y={y + 2} width={Math.max(1, x(g.end) - x(g.start))} height={baseline - y - 2} className="gap" />
                 ))}
@@ -213,12 +211,12 @@ export default function Timeline({ players }: { players: Row[] }) {
 
 interface Info { t: number; casts: string[]; active: BuffWindow[]; empty: string }
 
-/** Tooltip next to the cursor: time, what was cast, and any Bloodlust or cooldown windows up at that moment. */
+/** Tooltip next to the cursor: time, what was cast, and any cooldown windows up at that moment. */
 function Tip({ x, rowTop, who, info }: { x: number; rowTop: number; who: string | null; info: Info }) {
   const lines: { text: string; cls: string }[] = [{ text: who ? `${mmss(info.t)} · ${who}` : mmss(info.t), cls: 'tip-time' }];
   if (info.casts.length) for (const c of info.casts) lines.push({ text: c, cls: 'tip-cast' });
   else lines.push({ text: info.empty, cls: 'tip-empty' });
-  for (const w of info.active) lines.push({ text: `${w.name}  ${mmss(w.start)}–${mmss(w.end)}`, cls: w.kind === 'lust' ? 'tip-lust' : 'tip-cd' });
+  for (const w of info.active) lines.push({ text: `${w.name}  ${mmss(w.start)}–${mmss(w.end)}`, cls: 'tip-cd' });
   const lineH = 15;
   const w = Math.max(90, ...lines.map((l) => l.text.length * 6.4)) + 18;
   const h = 10 + lines.length * lineH;

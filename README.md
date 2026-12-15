@@ -75,13 +75,14 @@ npm test                     # offline checks of the analysis logic
 
 The site is set up for **WoW Forever** (forever.warcraftlogs.com). Logs from any other Warcraft Logs site are refused, which keeps the database to one game version.
 
-Everything specific to the game version is marked `GAME CONTENT` at the top of its file. These still hold Burning Crusade values until Forever's are known; update them as logs come in:
+Everything specific to the game version is marked `GAME CONTENT` at the top of its file. They're set for WoW Forever (level 60, no Bloodlust or Heroism, no pre-potting, no shoulder enchants); anything not yet confirmed for Forever is left out rather than guessed. Update them as logs come in:
 
 - `server/game.ts`: the version's name and which Warcraft Logs site(s) are accepted
 - `server/cooldowns.ts`: cooldowns to audit and their lengths
 - `server/buffs.ts`: buffs that any class can have (used for cross-class comparisons)
 - `server/gameData.ts`: potions, raid debuffs and the tank defense cap
-- `src/statInfo.ts`: what each stat does, and the rating numbers
+- `src/statInfo.ts`: what each stat does
+- `server/discord/info.ts`: `/info consumables` and the Wowhead links (WoW Forever's database)
 - `server/discord/info.ts`: the bot's consumables lists
 
 When the game version changes, run `supabase/cleanup.sql` (with the new site name in it) to remove the old version's raids, fights, analyses and benchmarks. People, ranks, claims, guild details, reminders and bug reports are kept.

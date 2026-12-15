@@ -3,7 +3,7 @@
 // profiles read, so the site and Discord always tell the same story.
 import { possibleUses } from './analysis.js';
 import { IGNORE_FOR_GAPS, cooldownFor, expectedCooldowns } from './cooldowns.js';
-import { gearFrom, statsFrom, survivalFrom } from './dashboard.js';
+import { gearFrom, statsFrom, survivalFrom, withEnchantSlots } from './dashboard.js';
 import type { FightPack } from './pack.js';
 import { detailRows, num, rankingRows } from './tables.js';
 import { consumesFor, deathRecaps, dotsFor, mitigationFor, potionsFor, raidDebuffs } from './insights.js';
@@ -49,7 +49,7 @@ export interface PlayerDigest {
 }
 
 /** Bump when what's in a digest changes; stored digests are then worked out again from the stored fight. */
-export const DIGEST_VERSION = 10; // 10: casts and cooldowns counted from the fight's events when read in full (the casts table can leave spells out); 9: unused class cooldowns count as 0 uses; 8: flasks, elixirs and food; 7: potions, DoTs, mitigation, death recaps, boss debuffs; 6: from stored fights; 5: healing; 4: pet damage as "<pet> (pet)"; 3: roles
+export const DIGEST_VERSION = 11; // 11: WoW Forever rules (no shoulder enchants, Lightning Mastery); 10: casts and cooldowns counted from the fight's events when read in full (the casts table can leave spells out); 9: unused class cooldowns count as 0 uses; 8: flasks, elixirs and food; 7: potions, DoTs, mitigation, death recaps, boss debuffs; 6: from stored fights; 5: healing; 4: pet damage as "<pet> (pet)"; 3: roles
 
 export interface FightDigest {
   v?: number;
@@ -192,7 +192,7 @@ export function digestFromPack(host: string, pack: FightPack): FightDigest {
     const sv = survivalFrom(t.taken, e.id, tankIds, raidIds);
     const ilvl = Number(det?.maxItemLevel ?? det?.minItemLevel ?? 0);
     // Gear with item names once the whole fight has been read; until then, what the pull recorded
-    const gear = pack.full?.players[e.id]?.gear ?? (det?.combatantInfo?.gear ? gearFrom(det.combatantInfo.gear) : undefined);
+    const gear = withEnchantSlots(pack.full?.players[e.id]?.gear) ?? (det?.combatantInfo?.gear ? gearFrom(det.combatantInfo.gear) : undefined);
     return {
       id: e.id,
       name: e.name,

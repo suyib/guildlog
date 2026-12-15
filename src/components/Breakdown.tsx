@@ -96,8 +96,6 @@ export default function Breakdown({ data, host, onPick }: { data: FightBreakdown
           <DpsChart
             series={data.dpsSeries}
             average={totals.dps}
-            marks={data.bloodlust.map((b) => ({ t: b.seconds, name: `${b.name} (${b.by})` }))}
-            markLabel="Bloodlust"
           />
         ) : (
           <p className="muted small">Warcraft Logs didn&rsquo;t return a damage graph for this fight.</p>
@@ -183,16 +181,6 @@ export default function Breakdown({ data, host, onPick }: { data: FightBreakdown
                   <span className="muted">{d.by}</span>
                   {d.hits && d.hits.length > 0 && <span className="muted small recap-line">{recapLine(d, compact)}</span>}
                 </li>
-              ))}
-            </ul>
-          )}
-          <h2 className="panel-title">Bloodlust</h2>
-          {data.bloodlust.length === 0 ? (
-            <p className="muted small">Not used, or not found in this log.</p>
-          ) : (
-            <ul className="event-list">
-              {data.bloodlust.map((b, i) => (
-                <li key={i}><span className="ev-time">{mmss(b.seconds)}</span>{b.name}<span className="muted">by {b.by}</span></li>
               ))}
             </ul>
           )}

@@ -9,6 +9,18 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.54.0',
+    date: '2026-12-15',
+    changes: [
+      'Set up for WoW Forever throughout: no more Burning Crusade or Classic leftovers in the advice.',
+      'Bloodlust and Heroism are gone (WoW Forever has none): no \u201cNo Bloodlust\u201d point on raid feedback, and no Bloodlust rows, bands or panels.',
+      'No more suggestions to drink a potion before the pull, or to enchant your shoulders.',
+      'Cooldowns: Elemental Mastery is Lightning Mastery. Only cooldowns confirmed in WoW Forever count when never pressed (Rapid Fire, Bestial Wrath, Recklessness, Blade Flurry, Lightning Mastery, Power Infusion); others count when used.',
+      '/info: Wowhead links go to its WoW Forever database, and consumables say what to look for by role instead of listing Burning Crusade items. Stat tooltips drop the level-70 numbers.',
+      'Only forever.warcraftlogs.com logs are accepted now (the testing site and Burning Crusade raid sizes are gone).',
+    ],
+  },
+  {
     version: '0.53.2',
     date: '2026-12-15',
     changes: [

@@ -150,8 +150,8 @@ function concerns(p: PerfPlayer, raidIlvl: number | null): { why: string[]; help
   const gap = raidIlvl && p.itemLevel ? raidIlvl - p.itemLevel : 0;
   if (raidIlvl && gap >= Math.max(3, raidIlvl * 0.03)) {
     why.push(`item level ${p.itemLevel} (raid ${raidIlvl})`);
-    // GAME CONTENT: TBC upgrade sources
-    help.push('gear is holding them back: point them at upgrades (badges, crafted, reputation) and consider them for loot');
+    // GAME CONTENT: upgrade sources (WoW Forever, level 60)
+    help.push('gear is holding them back: point them at upgrades (dungeons, crafted, reputation) and consider them for loot');
   }
   if (p.spread !== null && p.spread >= 50 && p.parse !== null && p.parse < 60) {
     why.push(`parses vary a lot (${p.spread} points between best and worst)`);
@@ -279,7 +279,7 @@ export function characterMessage(scope: PerfScope, rows: Row[], character: strin
   const { help } = concerns(p, raid.itemLevel);
   for (const h of help.filter((h) => /gear|compare/.test(h))) {
     if (!you) tips.add(h);
-    else tips.add(/gear/.test(h) ? 'your gear is behind the raid\u2019s: upgrades (badges, crafted, reputation) will help' : 'compare your best and worst kill of the same boss on the site to see what changed');
+    else tips.add(/gear/.test(h) ? 'your gear is behind the raid\u2019s: upgrades (dungeons, crafted, reputation) will help' : 'compare your best and worst kill of the same boss on the site to see what changed');
   }
   // Room to improve: small gains even when things are going well (none left to point out at 99+)
   const watch = p.parse !== null && p.parse >= 99 ? [`Parsing 99+: there\u2019s nothing meaningful left to squeeze. Keep doing what ${you ? 'you\u2019re' : 'they\u2019re'} doing.`] : roomToImprove(p, mine, fights, raid.itemLevel, you);
@@ -345,7 +345,7 @@ function roomToImprove(p: PerfPlayer, mine: Row[], fights: FightDigest[], raidIl
   // Cooldowns not used as often as the fight allowed
   const cds = theirs.flatMap((t) => t.x.cooldowns.filter((c) => c.possible > c.uses).map((c) => ({ name: c.name, uses: c.uses, possible: c.possible, where: t.boss })));
   if (cds.length) out.push(asLine(say.cooldownsMissed(cds.slice(0, 4), undefined, Math.max(cds.length - 4, 0))));
-  // Potions on longer fights (GAME CONTENT: one combat potion per fight, plus one before the pull)
+  // Potions on longer fights (GAME CONTENT: one combat potion per fight)
   const noPot = theirs.filter((t) => t.x.potions && !t.x.potions.used.length && !t.x.potions.prePot && t.seconds >= LIMITS.potionFight).map((t) => t.boss);
   if (noPot.length) out.push(asLine(say.potionMissed(listed(noPot), healer)));
   // Flask or elixirs, and food (once the fight's been read in full)

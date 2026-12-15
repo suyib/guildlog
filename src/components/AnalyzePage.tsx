@@ -571,7 +571,7 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
             {crossClass && (
               <p className="warning">
                 <strong>Different class.</strong> {target!.name} is a {target!.className} and you picked a {me!.className}. Only general stats will be
-                compared: DPS, parse, active time, item level, downtime, deaths, damage taken and shared buffs like Bloodlust. Rotation and cooldown
+                compared: DPS, parse, active time, item level, downtime, deaths, damage taken and shared raid buffs. Rotation and cooldown
                 comparisons are skipped. The same applies to a different spec of the same class, which is checked once the fight is read.
               </p>
             )}

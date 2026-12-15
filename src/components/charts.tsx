@@ -15,7 +15,7 @@ export const QUALITY = ['q-poor', 'q-common', 'q-uncommon', 'q-rare', 'q-epic', 
 
 // ---------- DPS over time ----------
 
-/** `marks` are moments to flag on the chart (your cooldowns, or Bloodlust for the whole raid); `markLabel` names them in the key. */
+/** `marks` are moments to flag on the chart (your cooldowns, say); `markLabel` names them in the key. */
 /** What the line measures: its unit in the tooltip, its name in the key, and its color. */
 const CHART_KIND = {
   dps: { unit: 'DPS', key: 'DPS, smoothed', line: 'dps-line', aria: 'DPS over the fight' },

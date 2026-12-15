@@ -20,7 +20,6 @@ import { tankCanBeCritCapped } from '../../server/gameData';
 const OTHER_CLASS = 'other class';
 const spaced = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1 $2');
 const gapTotal = (s: PlayerSnapshot) => Math.round(s.gaps.reduce((t, g) => t + g.seconds, 0));
-const lust = (s: PlayerSnapshot) => s.buffs.find((b) => b.name === 'Bloodlust' || b.name === 'Heroism')?.uptimePct ?? null;
 
 interface Row { label: string; s: PlayerSnapshot; me?: boolean; sameClass: boolean }
 
@@ -185,7 +184,6 @@ function Overview({ result }: { result: AnalysisResult }) {
     ['Fight length', mmss(me.fightSeconds)],
     ['Casts', n0(me.castSeconds.length)],
     ['Time with no casts', `${gapTotal(me)}s`],
-    ['Bloodlust uptime', pct(lust(me))],
     ['Deaths', String(me.deaths.length)],
     ['Damage taken', compact(me.damageTaken.reduce((t, x) => t + x.total, 0))],
     ...(me.mitigation ? [['Boss swings avoided', `${pct(me.mitigation.avoidPct, 1)} of ${n0(me.mitigation.swings)}`] as [string, string]] : []),
@@ -239,7 +237,7 @@ function Overview({ result }: { result: AnalysisResult }) {
 }
 
 function CooldownList({ snapshot }: { snapshot: PlayerSnapshot }) {
-  if (snapshot.cooldowns.length === 0) return <p className="muted small">No big cooldowns we track were cast. Bloodlust and Heroism count for the raid, not one player: the cast timeline shows when they were up.</p>;
+  if (snapshot.cooldowns.length === 0) return <p className="muted small">No big cooldowns we track were cast.</p>;
   return (
     <ul className="cd-list">
       {snapshot.cooldowns.map((c) => (
@@ -387,7 +385,7 @@ function Rotation({ result, all }: { result: AnalysisResult; all: Row[] }) {
       <section className="panel">
         <h2 className="panel-title">Cast timeline</h2>
         <Takeaway lines={rotationTakeaway(me, ref)} />
-        <p className="muted small">Each bar is a cast, colored by ability; short red bars are auto attacks. Red bands are gaps over 4 seconds without a cast, and yellow dots are major cooldowns. Hover a row to see what was cast and when Bloodlust (orange band) and your cooldowns (yellow bars) were up.</p>
+        <p className="muted small">Each bar is a cast, colored by ability; short red bars are auto attacks. Red bands are gaps over 4 seconds without a cast, and yellow dots are major cooldowns. Hover a row to see what was cast and when your cooldowns (yellow bars) were up.</p>
         <Timeline players={all.map((p) => ({ label: p.me ? 'You' : p.s.name, snapshot: p.s }))} />
       </section>
 
@@ -405,7 +403,7 @@ function Rotation({ result, all }: { result: AnalysisResult; all: Row[] }) {
               ))}
             </PlayerTable>
           ) : same.length > 1 ? (
-            <p className="muted small">Neither of you cast a big cooldown we track. Bloodlust and Heroism count for the raid, not one player: the cast timeline shows when they were up.</p>
+            <p className="muted small">Neither of you cast a big cooldown we track.</p>
           ) : (
             <CooldownList snapshot={me} />
           )}
@@ -793,7 +791,6 @@ function CompareView({ all }: { all: Row[] }) {
         <TRow label="Active time" cells={all.map((p) => pct(p.s.activePct))} />
         <TRow label="Item level" cells={all.map((p) => (p.s.itemLevel ? String(p.s.itemLevel) : '–'))} />
         <TRow label="Time with no casts" cells={all.map((p) => `${gapTotal(p.s)}s`)} />
-        <TRow label="Bloodlust/Heroism uptime" icon={icons.get('Bloodlust') ?? 'spell_nature_bloodlust'} cells={all.map((p) => pct(lust(p.s)))} />
         <TRow label="Deaths" cells={all.map((p) => String(p.s.deaths.length))} />
         <TRow label="Damage taken" cells={all.map((p) => compact(p.s.damageTaken.reduce((t, x) => t + x.total, 0)))} />
         <tr className="group"><td colSpan={all.length + 1}>Top abilities (share of damage)</td></tr>

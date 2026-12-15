@@ -20,7 +20,7 @@ export interface AbilityRow {
 export interface BuffRow { name: string; id: number; uptimePct: number; uses: number; icon?: string }
 export interface CooldownUse { name: string; cooldownSec: number; uses: number; possible: number; times: number[]; icon?: string }
 export interface Gap { start: number; end: number; seconds: number }
-export interface BuffWindow { name: string; start: number; end: number; kind: 'lust' | 'cooldown'; icon?: string }
+export interface BuffWindow { name: string; start: number; end: number; kind: 'cooldown'; icon?: string }
 
 export interface PlayerSnapshot {
   /** Realm name, used to look up the character portrait. */
@@ -49,7 +49,7 @@ export interface PlayerSnapshot {
   castSeconds: number[]; // non-auto cast times, seconds from pull (for timelines)
   /** Every cast with its name, auto attacks marked, for the timeline (missing on analyses saved before v0.11.2). */
   casts?: { t: number; name: string; auto?: boolean }[];
-  /** When Bloodlust/Heroism and your own big cooldowns were up, seconds from pull. */
+  /** When your own big cooldowns were up, seconds from pull. */
   windows?: BuffWindow[];
   deaths: DeathRecap[];
   damageTaken: { name: string; total: number }[];
@@ -339,7 +339,6 @@ export interface FightBreakdown {
   /** Debuffs the raid kept on the boss (missing for fights read before v0.25.0). */
   debuffs?: RaidDebuff[];
   takenByAbility: { name: string; icon?: string; total: number; playersHit: number; avoidable: boolean }[];
-  bloodlust: { seconds: number; by: string; name: string }[];
   /** Raid DPS across the fight, seconds from the pull (empty if Warcraft Logs didn't return a graph). */
   dpsSeries: { t: number; dps: number }[];
   /** Plain-language "what went well / what to work on" for the whole raid. */

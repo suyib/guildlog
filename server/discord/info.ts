@@ -1,66 +1,65 @@
-// GAME CONTENT (Burning Crusade for now; replace with WoW Forever's items once they're known).
-// /info content. Edit freely: this is plain data, shown as-is in Discord.
+// GAME CONTENT (WoW Forever). /info content. Edit freely: this is plain data, shown as-is in Discord.
+// WoW Forever's consumables aren't settled yet (its items differ from Classic's and Burning Crusade's),
+// so this says what to look for by role and links to Wowhead's WoW Forever database for the items.
 // Links go to Wowhead searches; the bot doesn't copy Wowhead's pages (their terms don't allow scraping).
 import { BRAND, type MessageBody, linkButton, row } from './api.js';
 
-const WOWHEAD = (process.env.WOWHEAD_BASE?.trim() || 'https://www.wowhead.com/tbc').replace(/\/$/, '');
+const WOWHEAD = (process.env.WOWHEAD_BASE?.trim() || 'https://www.wowhead.com/forever').replace(/\/$/, '');
 const search = (q: string) => `${WOWHEAD}/search?q=${encodeURIComponent(q)}`;
 
 export type Role = 'physical' | 'caster' | 'healer' | 'tank';
 
-interface Kit { flask: string[]; elixirs: string[]; food: string[]; potions: string[]; weapon: string[]; other: string[] }
+interface Kit { flask: string; elixirs: string; food: string; potions: string; weapon: string; other: string }
 
-/** Burning Crusade raid consumables (Fresh). Update when WoW Forever's items are known. */
+/** What each role wants from each kind of consumable. Name items here once the guild settles on them. */
 const CONSUMABLES: Record<Role, { label: string; kit: Kit }> = {
   physical: {
     label: 'Physical DPS (melee and hunters)',
     kit: {
-      flask: ['Flask of Relentless Assault'],
-      elixirs: ['Elixir of Major Agility or Onslaught Elixir (battle)', 'Elixir of Major Fortitude (guardian)'],
-      food: ['Grilled Mudfish or Warp Burger (Agility)', 'Roasted Clefthoof (Strength)', 'Ravager Dog (attack power)', 'Spicy Hot Talbuk (hit)'],
-      potions: ['Haste Potion', 'Super Mana Potion (hunters)'],
-      weapon: ['Adamantite Sharpening Stone or Adamantite Weightstone (melee)'],
-      other: ['Scroll of Agility V / Scroll of Strength V', 'Drums of Battle (leatherworkers)'],
+      flask: 'One for attack power or Agility/Strength, if your level of flask exists.',
+      elixirs: 'An Agility or Strength elixir, plus one for crit or attack power if they stack.',
+      food: 'Agility, Strength or attack power food.',
+      potions: 'A damage or haste potion during the fight; a mana potion for hunters.',
+      weapon: 'A sharpening stone or weightstone (melee).',
+      other: 'Explosives for engineers, and scrolls for Agility or Strength.',
     },
   },
   caster: {
     label: 'Caster DPS',
     kit: {
-      flask: ['Flask of Pure Death (shadow, fire, frost)', 'Flask of Blinding Light (arcane, holy, nature)'],
-      elixirs: ["Adept's Elixir or your school's Major elixir (battle)", 'Elixir of Draenic Wisdom (guardian)'],
-      food: ['Blackened Basilisk or Crunchy Serpent (spell damage)'],
-      potions: ['Destruction Potion', 'Super Mana Potion'],
-      weapon: ['Superior Wizard Oil'],
-      other: ['Flame Cap (fire)', 'Dark Rune / Demonic Rune (mana)'],
+      flask: 'One for spell damage.',
+      elixirs: 'A spell damage elixir (your school’s, if there is one), plus one for mana or Intellect.',
+      food: 'Spell damage or mana regeneration food.',
+      potions: 'A mana potion, and a damage potion if there is one for your school.',
+      weapon: 'A wizard oil.',
+      other: 'Runes that restore mana (they don’t share the potion cooldown).',
     },
   },
   healer: {
     label: 'Healers',
     kit: {
-      flask: ['Flask of Mighty Restoration'],
-      elixirs: ['Elixir of Healing Power (battle)', 'Elixir of Major Mageblood or Elixir of Draenic Wisdom (guardian)'],
-      food: ['Golden Fish Sticks (healing)', 'Blackened Sporefish (mana regen)'],
-      potions: ['Super Mana Potion'],
-      weapon: ['Superior Mana Oil'],
-      other: ['Dark Rune / Demonic Rune (mana)'],
+      flask: 'One for mana or healing.',
+      elixirs: 'A healing elixir, plus one for mana regeneration.',
+      food: 'Mana regeneration or healing food.',
+      potions: 'Mana potions.',
+      weapon: 'A mana oil.',
+      other: 'Runes that restore mana.',
     },
   },
   tank: {
     label: 'Tanks',
     kit: {
-      flask: ['Flask of Fortification'],
-      elixirs: ['Elixir of Major Defense or Elixir of Major Fortitude (guardian)', 'Elixir of Major Agility or Elixir of Major Strength (battle, for threat)'],
-      food: ['Fisherman’s Feast or Spicy Crawdad (Stamina)'],
-      potions: ['Ironshield Potion', 'Super Healing Potion'],
-      weapon: ['Adamantite Sharpening Stone or Adamantite Weightstone'],
-      other: ['Scroll of Protection V'],
+      flask: 'One for Stamina or health.',
+      elixirs: 'Armor or defense, plus Agility or Strength for threat.',
+      food: 'Stamina food.',
+      potions: 'Healing and armor potions.',
+      weapon: 'A sharpening stone or weightstone.',
+      other: 'Scrolls for armor or Stamina.',
     },
   },
 };
 
 export const ROLE_CHOICES = (Object.keys(CONSUMABLES) as Role[]).map((r) => ({ name: CONSUMABLES[r].label, value: r }));
-
-const list = (items: string[]) => items.map((i) => `• ${i}`).join('\n');
 
 export function consumablesMessage(role: Role): MessageBody {
   const { label, kit } = CONSUMABLES[role];
@@ -69,23 +68,27 @@ export function consumablesMessage(role: Role): MessageBody {
       {
         title: `Raid consumables: ${label}`,
         color: BRAND,
-        description: 'A flask, or one battle elixir plus one guardian elixir, then food, potions and a weapon buff.',
+        description: 'A flask, or elixirs instead, then food, a potion during the fight and a weapon buff. What to look for:',
         fields: [
-          { name: 'Flask', value: list(kit.flask) },
-          { name: 'Elixirs (instead of a flask)', value: list(kit.elixirs) },
-          { name: 'Food', value: list(kit.food) },
-          { name: 'Potions', value: list(kit.potions) },
-          { name: 'Weapon', value: list(kit.weapon) },
-          { name: 'Also useful', value: list(kit.other) },
+          { name: 'Flask', value: kit.flask },
+          { name: 'Elixirs (instead of a flask)', value: kit.elixirs },
+          { name: 'Food', value: kit.food },
+          { name: 'Potions', value: kit.potions },
+          { name: 'Weapon', value: kit.weapon },
+          { name: 'Also useful', value: kit.other },
         ],
-        footer: { text: 'Burning Crusade items. Check your class guide for spec-specific picks.' },
+        footer: { text: 'WoW Forever. Search Wowhead’s WoW Forever database for the items, and check your class guide for spec-specific picks.' },
       },
     ],
-    components: [row(linkButton('Search Wowhead', search(kit.flask[0].replace(/\s*\(.*\)$/, ''))))],
+    components: [row(
+      linkButton('Flasks on Wowhead', search('flask')),
+      linkButton('Elixirs', search('elixir')),
+      linkButton('Potions', search('potion')),
+    )],
   };
 }
 
-/** /info lookup: links straight to Wowhead's search for anything else (items, spells, quests). */
+/** /info lookup: links straight to Wowhead's WoW Forever search for anything else (items, spells, quests). */
 export function lookupMessage(query: string): MessageBody {
   return {
     content: `Wowhead results for **${query}**:`,

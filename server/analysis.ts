@@ -8,7 +8,6 @@ import type { Actor, CastEvent, Fight, PlayerTables } from './wcl.js';
 
 const num = (v: unknown): number => (typeof v === 'number' && isFinite(v) ? v : 0);
 /** Raid-wide haste effects, shown as their own band on the cast timeline. */
-const LUST = new Set(['Bloodlust', 'Heroism', 'Time Warp', 'Ancient Hysteria']);
 const round = (v: number, dp = 1) => Math.round(v * 10 ** dp) / 10 ** dp;
 
 export function mmss(seconds: number): string {
@@ -110,12 +109,12 @@ export function buildSnapshot(input: SnapshotInput): PlayerSnapshot {
     }))
     .sort((a: BuffRow, b: BuffRow) => b.uptimePct - a.uptimePct);
 
-  // When raid haste and your own big cooldowns were active (from the buff's uptime bands)
+  // When your own big cooldowns were active (from the buff's uptime bands). WoW Forever has no Bloodlust.
   const windows: BuffWindow[] = [];
   for (const a of (tables.buffs?.data?.auras ?? []) as any[]) {
     const name = String(a?.name ?? '');
-    const kind = LUST.has(name) ? 'lust' : cooldownFor(name) !== undefined ? 'cooldown' : null;
-    if (!kind) continue;
+    if (cooldownFor(name) === undefined) continue;
+    const kind = 'cooldown' as const;
     for (const b of (a.bands ?? []) as any[]) {
       const start = round(Math.max(0, (num(b.startTime) - fight.startTime) / 1000));
       const end = round(Math.min(fightSeconds, (num(b.endTime) - fight.startTime) / 1000));
@@ -203,7 +202,7 @@ export function possibleUses(fightSeconds: number, cooldownSec: number): number 
   return Math.floor(fightSeconds / cooldownSec) + 1;
 }
 
-/** Seconds at the start of a pull that don't count as downtime (pre-pot, waiting for the tank). */
+/** Seconds at the start of a pull that don't count as downtime (getting into place, waiting for the tank). */
 const OPENER_GRACE = 6;
 
 export function findGaps(times: number[], fightSeconds: number): Gap[] {
@@ -294,17 +293,6 @@ export function buildFindings(me: PlayerSnapshot, comparisons: Comparison[]): Fi
         detail: `${missing.map((b) => `${b.name} (${Math.round(b.uptimePct)}%)`).join(', ')}. These are usually consumables you can bring or party buffs from group placement; ask your raid leader about groups.`,
       });
     }
-    // Bloodlust/Heroism timing is worth calling out on its own
-    const lust = (s: PlayerSnapshot) => s.buffs.find((b) => b.name === 'Bloodlust' || b.name === 'Heroism');
-    const myLust = lust(me);
-    const theirLust = lust(ref);
-    if (theirLust && (!myLust || myLust.uptimePct + 5 < theirLust.uptimePct)) {
-      out.push({
-        severity: 'medium',
-        title: `${theirLust.name}: ${pct0(myLust?.uptimePct)} uptime vs ${pct0(theirLust.uptimePct)}`,
-        detail: 'You were outside its range or in another group when it went out. Stand with the raid when it’s called.',
-      });
-    }
   }
 
   // 5. Deaths
@@ -349,7 +337,6 @@ export function buildFindings(me: PlayerSnapshot, comparisons: Comparison[]): Fi
   return out.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
 }
 
-const pct0 = (v: number | undefined) => `${Math.round(v ?? 0)}%`;
 
 /**
  * What went well, so the summary isn't only criticism. Uses your own numbers, plus the
@@ -520,15 +507,14 @@ export function insightFeedback(me: PlayerSnapshot, healer: boolean): { work: Fi
   const good: Strength[] = [];
   const long = me.fightSeconds >= LIMITS.potionFight;
 
-  // Potions: one before the pull and one during the fight
+  // Potions: one during the fight (a potion already up at the pull counts too). WoW Forever has no pre-potting to suggest.
   const pots = me.potions;
   if (pots && long) {
     const n = pots.used.length + (pots.prePot ? 1 : 0);
     if (n === 0) {
       work.push({ severity: 'medium', ...say.potionMissed(null, healer) });
     } else {
-      good.push({ title: pots.prePot && pots.used.length ? 'Pre-potted and used a potion' : 'Potion used', detail: [pots.prePot ? 'One running at the pull' : '', ...pots.used.map((u) => `${u.name} at ${mmss(u.seconds)}`)].filter(Boolean).join(', ') + '.' });
-      if (!pots.prePot && me.fightSeconds >= LIMITS.prePotFight) work.push({ severity: 'low', ...say.prePot() });
+      good.push({ title: 'Potion used', detail: [pots.prePot ? 'One running at the pull' : '', ...pots.used.map((u) => `${u.name} at ${mmss(u.seconds)}`)].filter(Boolean).join(', ') + '.' });
     }
   }
 

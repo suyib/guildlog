@@ -9,8 +9,6 @@ import type { RaidFeedback, RaidPoint } from './types.js';
 export interface RaidFeedbackOptions {
   /** Wipes before kills, by boss name (whole-raid summaries). */
   wipes?: { boss: string; count: number }[];
-  /** When Bloodlust/Heroism went out in the fight, seconds from the pull (single-fight breakdowns). */
-  bloodlust?: number[];
   /** Leave out the list of kills (when it's already shown elsewhere, like the Discord summary). */
   skipKills?: boolean;
 }
@@ -145,12 +143,6 @@ export function raidFeedback(fights: FightDigest[], opts: RaidFeedbackOptions = 
     const low = avgUp.filter((d) => d.up < LIMITS.dotLow).sort((a, b) => a.up - b.up);
     if (low.length) work.push({ title: 'Boss debuffs dropping off', detail: `${low.slice(0, 3).map((d) => `${d.label} ${d.up}%`).join(', ')} of the time${single ? '' : ' on average'}. Whoever applies them should keep them up all fight.` });
     else if (avgUp.every((d) => d.up >= LIMITS.dotGood)) good.push({ title: 'Boss debuffs kept up', detail: avgUp.slice(0, 4).map((d) => `${d.label} ${d.up}%`).join(', ') + '.' });
-  }
-
-  // ---- Bloodlust (single fight) ----
-  if (opts.bloodlust) {
-    if (!opts.bloodlust.length) work.push({ title: 'No Bloodlust or Heroism', detail: 'Using it at the pull (or the hardest phase) is one of the biggest damage boosts available.' });
-    else if (opts.bloodlust[0] <= 20) good.push({ title: 'Bloodlust at the pull', detail: `Went out at ${mmss(opts.bloodlust[0])}, lining up with everyone's cooldowns.` });
   }
 
   return { good: good.slice(0, 6), work: work.slice(0, 6) };

@@ -1,5 +1,5 @@
 // Whole-raid breakdown of one fight: everyone's damage and healing, deaths, damage taken by ability,
-// Bloodlust timing, interrupts and dispels. Worked out from the stored fight (see pack.ts), the
+// interrupts and dispels. Worked out from the stored fight (see pack.ts), the
 // same one the Discord bot reads, so the site and Discord always agree.
 import { seriesFromSeconds } from './dashboard.js';
 import { digestFromPack } from './fightDigest.js';
@@ -106,9 +106,6 @@ export function breakdownFromPack(host: string, pack: FightPack): FightBreakdown
     .flatMap((p) => p.deaths.map((d) => ({ ...d, name: p.name, className: p.className })))
     .sort((a, b) => a.seconds - b.seconds);
 
-  const nameOf = new Map(digest.players.map((p) => [p.id, p.name]));
-  const bloodlust = (pack.full?.lust ?? []).map(([cs, by, a]) => ({ seconds: Math.round(cs / 10) / 10, by: nameOf.get(by) ?? 'Unknown', name: pack.full?.names[a]?.[0] ?? 'Bloodlust' }));
-
   const totalDamage = players.reduce((t, p) => t + p.total, 0);
   // The raid's damage per second, once the whole fight has been read
   const dpsSeries = pack.full ? seriesFromSeconds(pack.full.raid, totalDamage / seconds) : [];
@@ -130,10 +127,9 @@ export function breakdownFromPack(host: string, pack: FightPack): FightBreakdown
     players: players.sort((a, b) => b.dps - a.dps),
     deaths,
     takenByAbility,
-    bloodlust,
     ...(digest.debuffs ? { debuffs: digest.debuffs } : {}),
     dpsSeries,
-    feedback: raidFeedback([digest], { bloodlust: bloodlust.map((b) => b.seconds) }),
+    feedback: raidFeedback([digest], {}),
     ...(pack.ranksNote ? { parsesNote: pack.ranksNote } : {}),
   };
 }

@@ -1,27 +1,18 @@
 import { GAME } from './game.js';
-// GAME CONTENT: spell lists and rules that depend on the game version. Swap these for WoW
-// Forever's when it arrives. IDs are Warcraft Logs ability IDs (the game's spell IDs).
+// GAME CONTENT: spell lists and rules that depend on the game version (WoW Forever, level 60). IDs
+// are Warcraft Logs ability IDs (the game's spell IDs); names are checked too, since WoW Forever has
+// its own items.
 
-/** Combat potions and runes. A potion's buff usually has the same ID as the potion's spell. */
+/** Combat potions and runes by spell ID, where it's known. Everything else is found by name (below). */
 export const POTION_IDS = new Set([
-  // Burning Crusade
-  28507, // Haste Potion
-  28508, // Destruction Potion
-  28494, // Insane Strength Potion
-  28506, // Heroic Potion
-  28515, // Ironshield Potion
-  28499, // Super Mana Potion ("Restore Mana")
-  28495, // Super Healing Potion
-  38929, // Fel Mana Potion
-  28517, // Major Rejuvenation Potion
-  45051, // Mad Alchemist's Potion
-  41617, // Cenarion Mana Salve
-  41618, // Bottled Nethergon Energy
+  17531, // Major Mana Potion ("Restore Mana")
+  17534, // Major Healing Potion
   27869, // Dark Rune
   16666, // Demonic Rune
 ]);
 
-export const isPotion = (id: number, name?: string) => POTION_IDS.has(id) || /\bpotion\b|\brune\b/i.test(name ?? '');
+/** A potion or rune: by ID, or by name ("Major Frenzy Potion", "Dark Rune", a mana potion's "Restore Mana"). */
+export const isPotion = (id: number, name?: string) => POTION_IDS.has(id) || /\bpotion\b|\brune\b|^restore mana$/i.test(name ?? '');
 
 /** Flasks, battle and guardian elixirs, and food buffs, by buff name. GAME CONTENT (Classic-style names). */
 export const isFlask = (name: string) => /^flask\b|\bflask of\b|^supreme power$|^distilled wisdom$|^chromatic resistance$|^titans$/i.test(name.trim());
@@ -62,11 +53,11 @@ export const NOT_A_DOT = new Set([
 ]);
 
 /**
- * Tanks: being critically hit by a boss's melee means the tank is under the defense cap
- * (490 defense skill at level 70). Only for this site's own game version.
+ * Tanks: being critically hit by a boss's melee means the tank is short of the defense needed to stop
+ * it. Only for this site's own game version.
  */
 export const tankCanBeCritCapped = (host: string) => GAME.hosts.includes(host);
-export const DEFENSE_CAP_NOTE = 'You need 490 defense skill to stop bosses critting you.';
+export const DEFENSE_CAP_NOTE = 'More defense stops bosses critting you: check your class guide for how much WoW Forever needs.';
 
 /** A boss's auto attack. */
 export const MELEE_ID = 1;
