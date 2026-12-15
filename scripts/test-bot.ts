@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { POST } from '../api/discord';
 import { COMMANDS, handle, reminderMessage } from '../server/discord/commands';
+import { fullName } from '../server/names';
 import type { RaidDigest } from '../server/discord/digest';
 import { personalPage, raidSummary } from '../server/discord/pages';
 import { activeOver, raidFeedback } from '../server/raidFeedback';
@@ -41,8 +42,17 @@ const remind: any = await handle({ type: 2, token: 't', guild_id: 'g', channel_i
 assert.match(remind.response.data.content, /Only officers/);
 
 // Claim names are checked before anything is stored
-const bad: any = await handle({ type: 2, token: 't', user: { id: '3', username: 'y' }, data: { name: 'claim', options: [{ name: 'character', type: 3, value: 'x1!' }] } });
+const bad: any = await handle({ type: 2, token: 't', user: { id: '3', username: 'y' }, data: { name: 'claim', options: [{ name: 'first_name', type: 3, value: 'x1!' }, { name: 'last_name', type: 3, value: 'Tee' }] } });
 assert.match(bad.response.data.content, /doesn.t look like a character name/);
+// WoW Forever names: a first and a last name, both needed
+const one: any = await handle({ type: 2, token: 't', user: { id: '3', username: 'y' }, data: { name: 'claim', options: [{ name: 'first_name', type: 3, value: 'Rune' }, { name: 'last_name', type: 3, value: '' }] } });
+assert.match(one.response.data.content, /first and a last name/);
+assert.equal(fullName('Rune', 'Tjaman'), 'Rune Tjaman');
+assert.equal(fullName(' mj  tee '), 'mj tee');
+assert.equal(fullName("Na'ya", 'Dusk-Song'), "Na'ya Dusk-Song");
+assert.equal(fullName('Rune'), null, 'a first name alone isn\u2019t enough');
+assert.equal(fullName('Rune Tjaman Extra'), null);
+assert.equal(fullName('R2', 'D2'), null);
 
 // Command definitions stay within Discord's limits
 for (const c of COMMANDS) {

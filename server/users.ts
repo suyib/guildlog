@@ -1,6 +1,7 @@
 // People on the site, for the Admin page: one row per Discord account (sign-ins, server, rank,
 // display name, officer note, access) and a log of every sign-in attempt. Edits follow the ranks:
 // each rank can change people below it (admins can change everyone, other admins included).
+import { NAME_RULE, fullName } from './names.js';
 import { applyBugEdit, listBugs } from './bugs.js';
 import { applyGuildEdit, discordGuild, guildSettings } from './guildSettings.js';
 import { dbEnabled, rest } from './db.js';
@@ -163,8 +164,8 @@ export async function applyEdit(edit: AdminEdit, actor: { id: string | null; nam
       return edit.blocked ? `turned off ${who}’s access to the site` : `turned ${who}’s access back on`;
     }
     case 'addCharacter': {
-      const character = edit.character.trim();
-      if (!/^[\p{L}]{2,24}$/u.test(character)) throw new Error('That doesn’t look like a character name.');
+      const character = fullName(edit.character);
+      if (!character) throw new Error(`That doesn\u2019t look like a character name. Use ${NAME_RULE}.`);
       try {
         await rest('bot_claims', {
           method: 'POST',

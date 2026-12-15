@@ -9,6 +9,20 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.53.2',
+    date: '2026-12-15',
+    changes: [
+      'Claiming a character needs its first and last name (WoW Forever names have both, and the logs use both): /claim now asks for first_name and last_name. Adding a character on the Admin page takes both too.',
+    ],
+  },
+  {
+    version: '0.53.1',
+    date: '2026-12-15',
+    changes: [
+      'Discord: with a raid channel set (DISCORD_RAID_CHANNEL_ID in Vercel), /raidstart and /raidend always post there, wherever they\u2019re typed. Without one, they still post where they\u2019re typed.',
+    ],
+  },
+  {
     version: '0.53.0',
     date: '2026-12-10',
     changes: [

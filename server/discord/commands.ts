@@ -1,6 +1,7 @@
 // Slash commands and button handlers for the Guild Logs bot.
 // Rule of thumb: anything about one person's character is sent by DM (or shown only to them);
 // only raid-wide information is posted in channels.
+import { NAME_RULE, fullName } from '../names.js';
 import { saveBug } from '../bugs.js';
 import { characterLevel } from '../blizzard.js';
 import { registerRaid } from '../archive.js';
@@ -61,18 +62,19 @@ export const COMMANDS = [
   },
   {
     name: 'check', description: 'Your character: class, spec, item level, stats and last raid (sent by DM)', ...contexts,
-    options: [{ type: STRING, name: 'character', description: 'Which of your claimed characters (default: all). Officers: any character', max_length: 24 }],
+    options: [{ type: STRING, name: 'character', description: 'Which of your claimed characters (default: all). Officers: any character', max_length: 33 }],
   },
   {
     name: 'claim', description: 'Claim your character so the bot can send you your summaries', ...contexts,
     options: [
-      { type: STRING, name: 'character', description: 'Character name', required: true, max_length: 24 },
+      { type: STRING, name: 'first_name', description: 'Your character\u2019s first name, e.g. Rune', required: true, max_length: 16 },
+      { type: STRING, name: 'last_name', description: 'Your character\u2019s last name, e.g. Tjaman', required: true, max_length: 16 },
       { type: STRING, name: 'realm', description: 'Realm (helps if the name is common)', max_length: 40 },
     ],
   },
   {
     name: 'unclaim', description: 'Remove one of your claimed characters', ...contexts,
-    options: [{ type: STRING, name: 'character', description: 'Character name', required: true }],
+    options: [{ type: STRING, name: 'character', description: 'First and last name, e.g. Rune Tjaman', required: true, max_length: 33 }],
   },
   {
     name: 'info', description: 'Raid consumables and quick lookups', ...contexts,
@@ -90,7 +92,7 @@ export const COMMANDS = [
         { name: 'Last raid', value: 'raid' }, { name: 'Last 4 weeks', value: '4w' }, { name: 'Last 8 weeks', value: '8w' },
       ] },
       { type: STRING, name: 'raid', description: 'Or one raid: pick any past raid (type to search), or paste a Warcraft Logs link', autocomplete: true },
-      { type: STRING, name: 'character', description: 'One character\u2019s breakdown (pick the raid first to list who was there)', autocomplete: true, max_length: 24 },
+      { type: STRING, name: 'character', description: 'One character\u2019s breakdown (pick the raid first to list who was there)', autocomplete: true, max_length: 33 },
     ],
   },
   { name: 'help', description: 'What the bot can do and how to use each command', ...contexts },
@@ -316,8 +318,9 @@ async function raidStart(i: Interaction): Promise<Outcome> {
   } catch (e) {
     return reply({ content: (e as Error).message });
   }
-  // Where it was typed: a thread or a channel (a thread's ID is its channel ID). From a DM, the raid channel.
-  const channelId = (i.guild_id ? i.channel_id : '') || env.raidChannel();
+  // The raid channel when one's set (DISCORD_RAID_CHANNEL_ID), wherever it was typed; otherwise where
+  // it was typed: a thread or a channel (a thread's ID is its channel ID)
+  const channelId = env.raidChannel() || (i.guild_id ? i.channel_id ?? '' : '');
   if (!channelId) return reply({ content: 'Use /raidstart in the server, in the thread or channel the raid should be posted in.' });
   const logger = (opt(o, 'logger') as string | undefined) ?? userOf(i).id;
   const note = opt(o, 'note') as string | undefined;
@@ -349,8 +352,8 @@ async function raidEnd(i: Interaction): Promise<Outcome> {
         ? { content: `Only <@${open.started_by}>, who started ${open.title ?? 'the current raid'}, can end it.` }
         : { content: 'There\u2019s no raid in progress. Start one with `/raidstart` first.' };
     }
-    // Where it was typed: a thread or a channel. From a DM, the raid channel.
-    const channelId = (i.guild_id ? i.channel_id! : '') || env.raidChannel();
+    // The raid channel when one's set, wherever it was typed; otherwise the thread or channel it was typed in
+    const channelId = env.raidChannel() || (i.guild_id ? i.channel_id ?? '' : '');
     if (!channelId) return { content: 'Use /raidend in the server, in the thread or channel the summary should be posted in.' };
     const digest = await raidDigest(raid.host, raid.report_code, 40_000, { fresh: true });
     await postToChannel(channelId, raidSummary(digest, raid.logger_id));
@@ -644,10 +647,11 @@ async function characterCard(c: Pick<Claim, 'character' | 'realm'>): Promise<Emb
 
 async function claim(i: Interaction): Promise<Outcome> {
   const o = i.data?.options;
-  const character = String(opt(o, 'character')).trim();
+  // WoW Forever names have two parts: both are needed to match the logs
+  const character = fullName(String(opt(o, 'first_name') ?? opt(o, 'character') ?? ''), opt(o, 'last_name') === undefined ? undefined : String(opt(o, 'last_name')));
   const realm = ((opt(o, 'realm') as string | undefined) ?? '').trim() || null;
   const user = userOf(i);
-  if (!/^[\p{L}]{2,24}$/u.test(character)) return reply({ content: 'That doesn’t look like a character name (letters only, 2 to 24 characters).' });
+  if (!character) return reply({ content: `That doesn\u2019t look like a character name. Use ${NAME_RULE}, as it shows in the game.` });
   return deferred(i, async () => {
     const adminChannel = env.adminChannel();
     if (!adminChannel) return { content: 'Claims aren’t set up yet (DISCORD_ADMIN_CHANNEL_ID in Vercel).' };
@@ -744,7 +748,7 @@ export function helpMessage(): MessageBody {
         {
           name: 'Getting started',
           value: [
-            line('/claim', 'claim your character (and realm, if the name is common). An officer approves it, then the bot can send you your numbers. Alts can be claimed too.'),
+            line('/claim', 'claim your character with its first and last name as the game shows it (and realm, if the name is common). An officer approves it, then the bot can send you your numbers. Alts can be claimed too.'),
             line('/unclaim', 'remove one of your claimed characters.'),
           ].join('\n'),
         },

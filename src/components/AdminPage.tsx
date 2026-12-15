@@ -248,7 +248,7 @@ function PersonEditor({ person: p, assignable, self, onSaved }: { person: AdminP
           ))}
         </ul>
         <form className="row admin-add-char" onSubmit={(e) => { e.preventDefault(); if (newChar.trim()) save({ action: 'addCharacter', id: p.id, character: newChar, realm: newRealm || null }).then(() => { setNewChar(''); setNewRealm(''); }); }}>
-          <input value={newChar} maxLength={24} placeholder="Add a character" onChange={(e) => setNewChar(e.target.value)} aria-label="Character name" />
+          <input value={newChar} maxLength={33} placeholder="First and last name" onChange={(e) => setNewChar(e.target.value)} aria-label="Character's first and last name" />
           <input value={newRealm} maxLength={40} placeholder="Realm (optional)" onChange={(e) => setNewRealm(e.target.value)} aria-label="Realm" />
           <button type="submit" className="ghost" disabled={busy || !newChar.trim()}>Add</button>
         </form>

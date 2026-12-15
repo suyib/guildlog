@@ -28,7 +28,7 @@ Screenshot: `02-how-it-works-flow.png` (a simple diagram: log → Warcraft Logs 
 ## 3. Getting started (for raiders)
 
 1. Sign in to the site with Discord (you need to be in the guild's server).
-2. In Discord, use `/claim` with your character's name. An officer approves it.
+2. In Discord, use `/claim` with your character's first and last name, as the game shows them. An officer approves it.
 3. After the next raid, press a button on the raid summary to get your night by DM, or open **Your night** on the site.
 4. Set a goal on your profile; the bot DMs you when a raid gets you there.
 
@@ -103,7 +103,7 @@ Every command, who it's for, and where the answer goes. Anything about one chara
 | Command | Who | What it does |
 |---|---|---|
 | `/help` | Everyone | What the bot can do and how to use each command (only you see it). |
-| `/claim character: realm:` | Everyone | Claim your character so the bot can send you your summaries. An officer approves it. |
+| `/claim first_name: last_name: realm:` | Everyone | Claim your character (first and last name) so the bot can send you your summaries. An officer approves it. |
 | `/unclaim character:` | Everyone | Remove one of your claimed characters. |
 | `/check character:` | Everyone (officers: anyone) | Your character's class, spec, item level, stats and last raid, by DM. |
 | `/raids raid:` | Everyone | Your summaries for one of the last 5 raids, or any Warcraft Logs link, by DM. |
