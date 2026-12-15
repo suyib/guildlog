@@ -1,4 +1,5 @@
 // Charts and tables for one player's fight: DPS over time, damage breakdown, gear and stats.
+import Wowhead from './Wowhead';
 import { useMemo, useState } from 'react';
 import type { Dashboard, GearItem, PlayerSnapshot, SeriesPoint } from '../../server/types';
 
@@ -261,11 +262,11 @@ export function GearTable({ gear }: { gear: GearItem[] }) {
                 <td>
                   <span className="with-icon">
                     <span className={`item-frame ${QUALITY[g.quality ?? 1] ?? 'q-common'}`}><GameIcon file={g.icon} size={28} /></span>
-                    <span className={QUALITY[g.quality ?? 1] ?? 'q-common'}>{g.name ?? `Item ${g.id}`}</span>
+                    <Wowhead type="item" id={g.id} className={QUALITY[g.quality ?? 1] ?? 'q-common'}>{g.name ?? `Item ${g.id}`}</Wowhead>
                     {g.gems.map((gem, i) => (
-                      <span key={i} title={`Gem ${gem.id}${gem.itemLevel ? `, item level ${gem.itemLevel}` : ''}`}>
+                      <Wowhead key={i} type="item" id={gem.id}>
                         <GameIcon file={gem.icon} size={14} alt="Gem" />
-                      </span>
+                      </Wowhead>
                     ))}
                   </span>
                 </td>

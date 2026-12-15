@@ -14,6 +14,7 @@ import { classCss, ClassIcon, compareLabel, GameIcon, parseCss, TileIcon } from 
 import Takeaway from './Takeaway';
 import { castsTakeaway, cooldownTakeaway, damageTakeaway, healingTakeaway, rotationTakeaway, survivalTakeaway } from '../takeaways';
 import Timeline from './Timeline';
+import Wowhead from './Wowhead';
 import { DeathList, DotsPanel, GuildPanel, MitigationFacts, PotionsAndDebuffs } from './Insights';
 import { tankCanBeCritCapped } from '../../server/gameData';
 
@@ -342,7 +343,7 @@ function HealingView({ result, h }: { result: AnalysisResult; h: Healing }) {
                   <td>
                     <span className="with-icon">
                       <GameIcon file={a.icon} />
-                      {a.name}
+                      <Wowhead type="spell" id={a.id}>{a.name}</Wowhead>
                       {a.isPet && <span className="muted small">(pet{a.petName ? `: ${a.petName}` : ''})</span>}
                     </span>
                   </td>
@@ -455,7 +456,7 @@ function DamageView({ result }: { result: AnalysisResult }) {
               if (a.mine === false) {
                 return (
                   <tr key={`theirs-${key(a)}`} className="muted">
-                    <td><span className="with-icon"><GameIcon file={a.isPet ? 'ability_hunter_pet_cat' : a.icon} />{a.name}<span className="small">(you didn&rsquo;t use it)</span></span></td>
+                    <td><span className="with-icon"><GameIcon file={a.isPet ? 'ability_hunter_pet_cat' : a.icon} /><Wowhead type="spell" id={a.id}>{a.name}</Wowhead><span className="small">(you didn&rsquo;t use it)</span></span></td>
                     <td className="amount-col">–</td><td className="r">–</td><td className="r">–</td><td className="r">–</td><td className="r">–</td>
                     {theirs.map((x, i) => <td key={i} className="r them-col">{x ? `${pct(x.share * 100, 1)} · ${x.casts || '–'}` : '–'}</td>)}
                   </tr>
@@ -466,7 +467,7 @@ function DamageView({ result }: { result: AnalysisResult }) {
                 <td>
                   <span className="with-icon">
                     <GameIcon file={a.isPet ? 'ability_hunter_pet_cat' : a.icon} />
-                    {a.name}
+                    <Wowhead type="spell" id={a.id}>{a.name}</Wowhead>
                     {a.isPet && <span className="muted small">(pet{a.petName ? `: ${a.petName}` : ''})</span>}
                   </span>
                 </td>
@@ -580,7 +581,7 @@ function GearCompare({ result, others }: { result: AnalysisResult; others: Compa
                         <span className="with-icon">
                           <span className={`item-frame ${q}`}><GameIcon file={g.icon} size={24} /></span>
                           <span>
-                            <span className={q}>{g.name ?? `Item ${g.id}`}</span>
+                            <Wowhead type="item" id={g.id} className={q}>{g.name ?? `Item ${g.id}`}</Wowhead>
                             <span className="muted small"> {g.itemLevel ?? '–'}</span>
                             <br />
                             <span className="small">{g.enchant ?? (g.enchantId ? `Enchant ${g.enchantId}` : g.enchantable ? <span className="no-enchant">No enchant</span> : '')}</span>
@@ -609,7 +610,11 @@ function BuffsView({ result }: { result: AnalysisResult }) {
   const myBuffs = new Map(me.buffs.map((b) => [b.name, b.uptimePct]));
   const refBuffs = new Map((ref?.buffs ?? []).map((b) => [b.name, b.uptimePct]));
   const icons = new Map<string, string>();
-  for (const b of [...me.buffs, ...(ref?.buffs ?? [])]) if (b.icon) icons.set(b.name, b.icon);
+  const ids = new Map<string, number>();
+  for (const b of [...me.buffs, ...(ref?.buffs ?? [])]) {
+    if (b.icon) icons.set(b.name, b.icon);
+    if (b.id) ids.set(b.name, b.id);
+  }
   // Across classes, hide their class-only buffs (stances, forms, auras) unless you had them too.
   const names = Array.from(new Set([...me.buffs, ...(ref?.buffs ?? [])].filter((b) => b.uptimePct >= (ref ? 20 : 5)).map((b) => b.name)))
     .filter((name) => refSameClass || isGeneralBuff(name) || (myBuffs.get(name) ?? 0) > 0)
@@ -642,7 +647,7 @@ function BuffsView({ result }: { result: AnalysisResult }) {
                   const theirs = refBuffs.get(name) ?? 0;
                   return (
                     <tr key={name} className={ref && theirs - mine >= 25 ? 'warn' : ''}>
-                      <td><span className="with-icon"><GameIcon file={icons.get(name)} />{name}</span></td>
+                      <td><span className="with-icon"><GameIcon file={icons.get(name)} /><Wowhead type="spell" id={ids.get(name)}>{name}</Wowhead></span></td>
                       <td className="r"><Uptime v={mine} /></td>
                       {ref && <td className="r"><Uptime v={theirs} /></td>}
                     </tr>

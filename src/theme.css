@@ -623,6 +623,9 @@ progress.uptime-bar { height: 8px; color: var(--primary-light); }
 .slot-other { fill: var(--slot-other); background: var(--slot-other); }
 
 .gear td { padding-top: 6px; padding-bottom: 6px; }
+/* Item and spell names that show Wowhead's tooltip on hover: they keep their own color, underlined on hover */
+a.wh-link:not([class*='q-']) { color: inherit; }
+a.wh-link:hover { text-decoration: underline dotted; text-underline-offset: 3px; }
 /* Side by side: the other player's numbers set apart from yours */
 th.them-col, td.them-col { border-left: 1px solid var(--line); color: var(--ink-2); white-space: nowrap; }
 th.them-col { line-height: 1.3; }

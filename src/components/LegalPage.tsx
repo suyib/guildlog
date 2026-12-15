@@ -3,7 +3,7 @@
 
 import Footer from './Footer';
 
-const UPDATED = 'November 27, 2026';
+const UPDATED = 'December 15, 2026';
 const CONTACT = 'message Suyin on the guild Discord server';
 
 export default function LegalPage({ doc }: { doc: 'terms' | 'privacy' }) {
@@ -154,8 +154,9 @@ function Privacy() {
           Warcraft Logs (combat data), Blizzard (character portraits) and Discord (the bot and direct messages).
         </li>
         <li>
-          Your browser loads fonts from Google Fonts, game icons from Wowhead&rsquo;s image server and boss and raid pictures from Warcraft Logs&rsquo;
-          image server, so those services see your IP address when the page loads.
+          Your browser loads fonts from Google Fonts, game icons and Wowhead&rsquo;s tooltip script from Wowhead&rsquo;s image server, and boss and raid
+          pictures from Warcraft Logs&rsquo; image server, so those services see your IP address when the page loads. Hovering over an item or spell
+          asks Wowhead for its tooltip.
         </li>
       </ul>
       <p>We don&rsquo;t sell data or use it for advertising.</p>

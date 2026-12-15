@@ -9,6 +9,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.55.0',
+    date: '2026-12-15',
+    changes: [
+      'Hover an item or spell for its Wowhead tooltip (WoW Forever\u2019s database), and click it to open the page on Wowhead: gear (and gems) everywhere it\u2019s shown, and the spells in damage, healing and buff tables. Nothing extra is stored; the tooltips come from Wowhead.',
+    ],
+  },
+  {
     version: '0.54.0',
     date: '2026-12-15',
     changes: [
