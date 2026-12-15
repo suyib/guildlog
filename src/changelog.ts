@@ -9,6 +9,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.55.1',
+    date: '2026-12-15',
+    changes: [
+      'Claiming a character sends a DM confirming it\u2019s waiting for an officer (and says so if your DMs are closed). Approving or rejecting a claim on the Admin page now sends the same DM as doing it in Discord, and so does an officer adding a character for someone.',
+    ],
+  },
+  {
     version: '0.55.0',
     date: '2026-12-15',
     changes: [

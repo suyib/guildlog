@@ -54,6 +54,14 @@ assert.equal(fullName("Na'ya", 'Dusk-Song'), "Na'ya Dusk-Song");
 assert.equal(fullName('Rune'), null, 'a first name alone isn\u2019t enough');
 assert.equal(fullName('Rune Tjaman Extra'), null);
 assert.equal(fullName('R2', 'D2'), null);
+// Claim DMs: asked for, approved, rejected, added by an officer
+{
+  const { claimDm } = await import('../server/discord/api');
+  assert.match(claimDm('requested', 'Rune Tjaman').content!, /Thanks for claiming \*\*Rune Tjaman\*\*.*message you here when it.s approved/);
+  assert.match(claimDm('approved', 'Rune Tjaman').content!, /was approved.*\/#\/me/);
+  assert.match(claimDm('rejected', 'Rune Tjaman').content!, /wasn.t approved/);
+  assert.match(claimDm('added', 'Rune Tjaman').content!, /An officer added \*\*Rune Tjaman\*\*/);
+}
 
 // Command definitions stay within Discord's limits
 for (const c of COMMANDS) {

@@ -2,6 +2,7 @@
 // display name, officer note, access) and a log of every sign-in attempt. Edits follow the ranks:
 // each rank can change people below it (admins can change everyone, other admins included).
 import { NAME_RULE, fullName } from './names.js';
+import { claimDm, sendDm } from './discord/api.js';
 import { applyBugEdit, listBugs } from './bugs.js';
 import { applyGuildEdit, discordGuild, guildSettings } from './guildSettings.js';
 import { dbEnabled, rest } from './db.js';
@@ -176,6 +177,7 @@ export async function applyEdit(edit: AdminEdit, actor: { id: string | null; nam
         if (/409|duplicate|unique/i.test((e as Error).message)) throw new Error(`${character} is already claimed by someone.`);
         throw e;
       }
+      await sendDm(target.id, claimDm('added', character)).catch(() => false);
       return `added ${character} to ${who}`;
     }
     case 'claim': {
@@ -186,6 +188,8 @@ export async function applyEdit(edit: AdminEdit, actor: { id: string | null; nam
         return `removed ${c.name} from ${who}`;
       }
       await rest(`bot_claims?id=eq.${q(c.id)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: edit.status, decided_by: actor.id, decided_at: new Date().toISOString() }) });
+      // The same DM as approving in Discord, when the decision changes
+      if (c.status !== edit.status) await sendDm(target.id, claimDm(edit.status, c.name)).catch(() => false);
       return `${edit.status === 'approved' ? 'approved' : 'rejected'} ${who}’s claim on ${c.name}`;
     }
   }

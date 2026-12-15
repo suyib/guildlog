@@ -11,9 +11,7 @@ import type { RaidCard } from '../types.js';
 import { getReportMeta, parseReportUrl } from '../wcl.js';
 import { reportRegion, storedDigests } from '../pack.js';
 import { guildContext, trendFor } from '../benchmarks.js';
-import {
-  BRAND, bugButton, EPHEMERAL, type Embed, type MessageBody, button, discord, editReply, env, linkButton, memberRoles, postToChannel, row, sendDm,
-} from './api.js';
+import { BRAND, bugButton, button, claimDm, discord, editReply, type Embed, env, EPHEMERAL, linkButton, memberRoles, type MessageBody, postToChannel, row, sendDm } from './api.js';
 import { type RaidDigest, healsMost, playerFights, raidDigest } from './digest.js';
 import { RAID_CHECKLIST, ROLE_CHOICES, type Role, consumablesMessage, lookupMessage } from './info.js';
 import { PAGES, type Page, pageButtons, personalPage, raidSummary, siteLink } from './pages.js';
@@ -691,7 +689,9 @@ async function claim(i: Interaction): Promise<Outcome> {
       components: [row(button('Approve', `claim:approve:${c.id}`, 3), button('Reject', `claim:reject:${c.id}`, 4))],
       allowed_mentions: { users: [] },
     });
-    return { content: `Thanks! An officer will confirm that ${character} is yours. You'll get a DM when it's approved.` };
+    // A DM too, so they know the bot can reach them (and where the answer will come)
+    const dmOk = await sendDm(user.id, claimDm('requested', character));
+    return { content: `Thanks! An officer will confirm that ${character} is yours. ${dmOk ? 'You\u2019ll get a DM when it\u2019s approved.' : 'Your DMs from server members look closed, so I can\u2019t message you when it\u2019s approved: open them in this server\u2019s privacy settings, or check \`/check\` later.'}` };
   });
 }
 
@@ -725,11 +725,7 @@ async function claimDecision(i: Interaction, id: string): Promise<Outcome> {
     },
     after: async () => {
       await decideClaim(c.id, status, officer.id);
-      await sendDm(c.discord_id, {
-        content: status === 'approved'
-          ? `Your claim on **${c.character}** was approved. After a raid, use the buttons on the summary (or \`/raids\`) to get your numbers by DM, and \`/check\` any time.`
-          : `Your claim on **${c.character}** wasn't approved. If that's a mistake, message an officer.`,
-      });
+      await sendDm(c.discord_id, claimDm(status, c.character));
     },
   };
 }

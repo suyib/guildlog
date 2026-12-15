@@ -7,7 +7,7 @@ export const env = {
   appId: () => must('DISCORD_APP_ID'),
   token: () => must('DISCORD_BOT_TOKEN'),
   guildId: () => process.env.DISCORD_GUILD_ID?.trim() ?? '',
-  /** Where /raidstart and /raidend post when they're used outside the server (in a DM to the bot). */
+  /** Where /raidstart and /raidend post when it's set (wherever they're typed); otherwise where they're typed. */
   raidChannel: () => process.env.DISCORD_RAID_CHANNEL_ID?.trim() ?? '',
   adminChannel: () => process.env.DISCORD_ADMIN_CHANNEL_ID?.trim() ?? '',
   adminRole: () => process.env.DISCORD_ADMIN_ROLE_ID?.trim() ?? '',
@@ -98,6 +98,22 @@ export async function sendDm(userId: string, body: MessageBody): Promise<boolean
   } catch {
     return false;
   }
+}
+
+/**
+ * The DMs about a character claim: when it's asked for, approved or rejected (in Discord or on the
+ * site's Admin page), and when an officer adds a character for someone.
+ */
+export function claimDm(kind: 'requested' | 'approved' | 'rejected' | 'added', character: string): MessageBody {
+  const name = `**${character}**`;
+  const next = `After a raid, use the buttons on the summary (or \`/raids\`) to get your numbers by DM, and \`/check\` any time. Your profile on the site: ${env.site()}/#/me`;
+  const content = {
+    requested: `Thanks for claiming ${name}. An officer will check it\u2019s yours, and I\u2019ll message you here when it\u2019s approved.`,
+    approved: `Your claim on ${name} was approved. ${next}`,
+    rejected: `Your claim on ${name} wasn\u2019t approved. If that\u2019s a mistake, message an officer.`,
+    added: `An officer added ${name} to your characters. ${next}`,
+  }[kind];
+  return { content };
 }
 
 /** Replace the "thinking…" reply of a deferred interaction. */
