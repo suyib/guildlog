@@ -2,7 +2,7 @@
 // rankings for each raid (best and median performance, All Stars points and rank, boss by boss).
 // The pictures come from Blizzard's render server, found from the game data Warcraft Logs keeps for
 // the character; the Blizzard profile API is the fallback (when BLIZZARD_CLIENT_ID is set).
-import { characterPortrait, realmSlug } from './blizzard.js';
+import { characterMedia, realmSlug } from './blizzard.js';
 import { gql } from './wcl.js';
 
 /** Blizzard's render server folder for this game version, before "-<region>". GAME CONTENT */
@@ -117,17 +117,15 @@ export async function wclCharacter(host: string, region: string, realm: string, 
   const d = await gql<Raw>(host, query(true), vars, 15_000).catch(() => gql<Raw>(host, query(false), vars, 15_000));
   const c = d.characterData.character;
 
-  let base = c ? renderBase(c.gameData, region) : null;
-  let avatar = base ? `${base}avatar.jpg` : null;
-  if (!avatar) avatar = await characterPortrait(region, realm, name).catch(() => null);
-  if (!base && avatar) {
-    const m = avatar.match(/^(https:\/\/render\.worldofwarcraft\.com\/.+\/\d+-)avatar\.jpg/);
-    if (m) base = m[1];
-  }
+  // Pictures: from Warcraft Logs' copy of the game data, or else Blizzard's profile API
+  const base = c ? renderBase(c.gameData, region) : null;
+  const media = base ? null : await characterMedia(region, realm, name).catch(() => null);
+  const avatar = base ? `${base}avatar.jpg` : media?.avatar ?? null;
+  const render = base ? `${base}main-raw.png` : media?.render ?? null;
   const value: WclCharacter = {
     level: num(c?.level),
     avatar,
-    render: base ? `${base}main-raw.png` : null,
+    render,
     wclUrl: url,
     zones: c ? zones.map((z) => zoneFrom(z, c[`z${z}`])).filter((x): x is WclZoneRanking => !!x && x.bosses.length > 0) : [],
   };

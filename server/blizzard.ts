@@ -1,6 +1,8 @@
 // Character portraits from the Blizzard profile API (optional).
 // Needs BLIZZARD_CLIENT_ID and BLIZZARD_CLIENT_SECRET from https://develop.battle.net/access/clients.
-// Classic-family realms use different profile namespaces; we try each until one answers.
+// WoW Forever's namespace (profile-forever-<region>, no realms) is tried first, then the Classic ones.
+// Characters show up from level 10, after logging out, and only if the account allows community
+// sites (Account Settings > Privacy > Game Data & Profile); pictures can take a day to appear.
 // Set BLIZZARD_PROFILE_NAMESPACES (comma-separated) once you know which one WoW Forever uses.
 
 const DEFAULT_NAMESPACES = ['profile-forever', 'profile-classicann', 'profile-classic1x', 'profile-classic'];
@@ -31,44 +33,60 @@ export const realmSlug = (realm: string) =>
 
 export const portraitsEnabled = () => !!(process.env.BLIZZARD_CLIENT_ID && process.env.BLIZZARD_CLIENT_SECRET);
 
-/** Returns the character's avatar image URL, or null if it can't be found. */
-export async function characterPortrait(region: string, realm: string, name: string): Promise<string | null> {
+/**
+ * The character's address on the profile API in a namespace. WoW Forever has no realms in the API:
+ * a character is just "first-last" (lowercase, hyphenated). Classic namespaces use realm/name.
+ */
+function characterPaths(ns: string, realm: string, name: string): string[] {
+  const hyphen = encodeURIComponent(name.toLowerCase().trim().replace(/\s+/g, '-'));
+  if (ns.startsWith('profile-forever')) return [hyphen];
+  return [...new Set([hyphen, encodeURIComponent(name.toLowerCase())])].map((n) => `${realmSlug(realm)}/${n}`);
+}
+
+const namespacesToTry = () => {
+  const configured = (process.env.BLIZZARD_PROFILE_NAMESPACES ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  return configured.length ? configured : DEFAULT_NAMESPACES;
+};
+
+/** The character's pictures: the square avatar and the full-body render (transparent background). */
+export async function characterMedia(region: string, realm: string, name: string): Promise<{ avatar: string | null; render: string | null } | null> {
   const t = await getToken();
   if (!t || !/^(us|eu|kr|tw)$/.test(region)) return null;
-  const configured = (process.env.BLIZZARD_PROFILE_NAMESPACES ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  const namespaces = configured.length ? configured : DEFAULT_NAMESPACES;
-  // WoW Forever names have two parts: try them hyphenated as well as as they are
-  const slugs = [...new Set([name.toLowerCase().replace(/\s+/g, '-'), name.toLowerCase()])].map(encodeURIComponent);
-  for (const ns of namespaces) for (const charSlug of slugs) {
+  for (const ns of namespacesToTry()) for (const path of characterPaths(ns, realm, name)) {
     try {
-      const url = `https://${region}.api.blizzard.com/profile/wow/character/${realmSlug(realm)}/${charSlug}/character-media?namespace=${ns}-${region}&locale=en_US`;
+      const url = `https://${region}.api.blizzard.com/profile/wow/character/${path}/character-media?namespace=${ns}-${region}&locale=en_US`;
       const res = await fetch(url, { headers: { Authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(4000) });
       if (!res.ok) continue;
-      const body = (await res.json()) as { assets?: { key: string; value: string }[]; avatar_url?: string };
-      const asset = body.assets?.find((a) => a.key === 'avatar') ?? body.assets?.find((a) => a.key === 'inset');
-      if (asset?.value) return asset.value;
-      if (body.avatar_url) return body.avatar_url;
+      const body = (await res.json()) as { assets?: { key: string; value: string }[]; avatar_url?: string; render_url?: string };
+      const asset = (key: string) => body.assets?.find((a) => a.key === key)?.value ?? null;
+      const avatar = asset('avatar') ?? asset('inset') ?? body.avatar_url ?? null;
+      const render = asset('main-raw') ?? asset('main') ?? body.render_url ?? null;
+      if (avatar || render) return { avatar, render };
     } catch {
-      /* try the next namespace */
+      /* try the next one */
     }
   }
   return null;
+}
+
+/** Returns the character's avatar image URL, or null if it can't be found. */
+export async function characterPortrait(region: string, realm: string, name: string): Promise<string | null> {
+  return (await characterMedia(region, realm, name))?.avatar ?? null;
 }
 
 /** Character level from the Blizzard profile API, or null if it can't be found. */
 export async function characterLevel(region: string, realm: string, name: string): Promise<number | null> {
   const t = await getToken();
   if (!t || !/^(us|eu|kr|tw)$/.test(region)) return null;
-  const configured = (process.env.BLIZZARD_PROFILE_NAMESPACES ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  for (const ns of configured.length ? configured : DEFAULT_NAMESPACES) {
+  for (const ns of namespacesToTry()) for (const path of characterPaths(ns, realm, name)) {
     try {
-      const url = `https://${region}.api.blizzard.com/profile/wow/character/${realmSlug(realm)}/${encodeURIComponent(name.toLowerCase())}?namespace=${ns}-${region}&locale=en_US`;
+      const url = `https://${region}.api.blizzard.com/profile/wow/character/${path}?namespace=${ns}-${region}&locale=en_US`;
       const res = await fetch(url, { headers: { Authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(4000) });
       if (!res.ok) continue;
       const body = (await res.json()) as { level?: number };
       if (typeof body.level === 'number') return body.level;
     } catch {
-      /* try the next namespace */
+      /* try the next one */
     }
   }
   return null;

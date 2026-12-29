@@ -9,6 +9,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.58.1',
+    date: '2026-12-29',
+    changes: [
+      'Fixed: character pictures didn\u2019t load. WoW Forever\u2019s profile API has no realms (characters are just \u201cfirst-last\u201d), so the site now asks for them that way. A character shows up there from level 10, after logging out, and only if its account allows community sites (Battle.net Account Settings \u2192 Privacy \u2192 Game Data & Profile); pictures can take up to a day after that.',
+    ],
+  },
+  {
     version: '0.58.0',
     date: '2026-12-29',
     changes: [
