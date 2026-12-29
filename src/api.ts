@@ -140,7 +140,8 @@ export function loadWclCharacter(p: { host: string; reportCode: string; name: st
   const zones = (p.zones ?? []).join(',');
   const key = `${p.host}|${p.reportCode}|${p.server}|${p.name}|${zones}|${p.healer ? 1 : 0}`;
   if (!portraitCache.has(key)) {
-    const q = new URLSearchParams({ host: p.host, code: p.reportCode, name: p.name, server: p.server, ...(zones ? { zones } : {}), ...(p.healer ? { healer: '1' } : {}) });
+    // v: skips answers browsers kept from before pictures worked (v0.58.1)
+    const q = new URLSearchParams({ host: p.host, code: p.reportCode, name: p.name, server: p.server, ...(zones ? { zones } : {}), ...(p.healer ? { healer: '1' } : {}), v: '2' });
     portraitCache.set(key, call<WclCharacter & { url: string | null }>(`/api/portrait?${q}`).then((r) => ('wclUrl' in r ? r : null)).catch(() => null));
   }
   return portraitCache.get(key)!;

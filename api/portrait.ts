@@ -22,8 +22,9 @@ export async function GET(req: Request): Promise<Response> {
     const region = regionCache.get(code);
     if (!region) return json({ url: null });
     const c = await wclCharacter(host, region, server, name, zones, q.get('healer') === '1');
-    // Kept by the browser for an hour: rankings change after raids, pictures rarely
-    return json({ url: c.avatar, ...c }, 200, { 'Cache-Control': 'private, max-age=3600' });
+    // Kept by the browser for an hour (rankings change after raids, pictures rarely), but not while
+    // there's no picture yet: Blizzard can take a while to have one
+    return json({ url: c.avatar, ...c }, 200, { 'Cache-Control': c.avatar ? 'private, max-age=3600' : 'no-store' });
   } catch {
     return json({ url: null });
   }

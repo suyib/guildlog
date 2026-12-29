@@ -103,7 +103,8 @@ export async function wclCharacter(host: string, region: string, realm: string, 
   const zones = [...new Set(zoneIds.filter((z) => Number.isInteger(z) && z > 0))].slice(0, 4);
   const key = [host, region, realm, name, zones.join('.'), healer].join('|').toLowerCase();
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < HOUR) return hit.value;
+  // Without a picture yet, ask again after 10 minutes
+  if (hit && Date.now() - hit.at < (hit.value.avatar ? HOUR : HOUR / 6)) return hit.value;
 
   const url = `https://${host}/character/${region}/${realmSlug(realm)}/${encodeURIComponent(name.toLowerCase())}`;
   const metric = healer ? 'hps' : 'dps';

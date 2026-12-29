@@ -9,6 +9,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.58.2',
+    date: '2026-12-29',
+    changes: [
+      'Fixed: browsers kept the \u201cno picture\u201d answer from before pictures worked, so the menu card and the full-body picture stayed empty for up to an hour. Answers without a picture aren\u2019t kept any more, and old ones are skipped.',
+      'The full-body picture on the Warcraft Logs tab stands on a lit stone dais, like the character select screen.',
+    ],
+  },
+  {
     version: '0.58.1',
     date: '2026-12-29',
     changes: [
