@@ -31,7 +31,7 @@ export default function NightView({ data, onBoss, onPlayer, onRefresh, refreshin
   const topDps = Math.max(...others.map((p) => p.perSecond), 1);
   const topHps = Math.max(...healers.map((p) => p.perSecond), 1);
   const home = useHome();
-  const achievements = partial ? [] : raidAchievements(c, { code: data.code, start: data.startTime, zones: home?.zones });
+  const achievements = partial ? [] : raidAchievements(c, { host: data.host, code: data.code, start: data.startTime, zones: home?.zones });
 
   return (
     <div className="result">

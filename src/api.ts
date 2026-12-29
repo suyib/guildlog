@@ -80,6 +80,8 @@ export const loadProfile = () => call<ProfileData>('/api/raids?view=profile');
 let cardPromise: Promise<SideCard | null> | null = null;
 /** The sidebar's card and which names open a profile (asked once per page load, only when signed in). */
 export const loadCard = () => (cardPromise ??= loadMe().then((me) => (me.signedIn ? call<SideCard>('/api/raids?view=card') : null)).catch(() => null));
+/** Ask again after changing your main character (skips the browser's short cache). */
+export const reloadCard = () => (cardPromise = call<SideCard>(`/api/raids?view=card&t=${Date.now()}`).catch(() => null));
 
 /** "Your latest night" shows as new until it's been opened (remembered in this browser). */
 const SEEN_NIGHT = 'gl-seen-night';

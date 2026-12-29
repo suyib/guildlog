@@ -1,6 +1,6 @@
 // Left-hand menu: your character card, app pages, then the sections of the analysis on screen.
 import { useEffect, useState } from 'react';
-import { type Me, RANK_LABEL, canLookup, loadCard, loadMe, nightSeen } from '../api';
+import { type Me, RANK_LABEL, canLookup, loadCard, loadMe, loadPortrait, nightSeen, reloadCard, saveProfileSettings } from '../api';
 import { sectionsFor, useNav } from '../nav';
 import type { SideCard } from '../../server/types';
 import Glyph from './Glyph';
@@ -16,28 +16,60 @@ const nightLink = (card: SideCard) =>
     ? `/#/me/raid?host=${encodeURIComponent(card.latestNight.host)}&raid=${encodeURIComponent(card.latestNight.code)}&character=${encodeURIComponent(card.character.name)}`
     : null;
 
-/** Your main character as a card that plainly opens your profile. */
-function CharacterCard({ card, on }: { card: SideCard; on: boolean }) {
+/** The character's portrait from the game (as on their profile), or their class icon until it loads. */
+function Portrait({ card, size }: { card: SideCard; size: number }) {
   const c = card.character!;
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    setUrl(null);
+    if (!card.latestNight || !c.realm) return;
+    let live = true;
+    loadPortrait({ host: card.latestNight.host, reportCode: card.latestNight.code, name: c.name, server: c.realm }).then((u) => live && setUrl(u));
+    return () => { live = false; };
+  }, [c.name, c.realm, card.latestNight?.code]);
+  return url ? <img className="icon" src={url} width={size} height={size} alt="" /> : <ClassIcon className={c.className ?? ''} spec={c.specName} size={size} />;
+}
+
+/** Your main character as a card that plainly opens your profile, with a switcher for anyone with more than one. */
+function CharacterCard({ card, on, onSwitch }: { card: SideCard; on: boolean; onSwitch: (name: string) => void }) {
+  const c = card.character!;
+  const [saving, setSaving] = useState(false);
   return (
-    <a href={profileLink(c)} className={`side-char side-menu${on ? ' on' : ''}`} aria-label={`View your profile: ${c.name}`}>
-      <span className="side-char-top">
+    <div className={`side-char side-menu${on ? ' on' : ''}`}>
+      <a href={profileLink(c)} className="side-char-top" aria-label={`View your profile: ${c.name}`}>
         <span className={`side-char-portrait ${c.className ? classCss(c.className) + '-border' : ''}`}>
-          <ClassIcon className={c.className ?? ''} spec={c.specName} size={40} />
+          <Portrait card={card} size={40} />
         </span>
         <span className="side-char-who">
           <strong className={c.className ? classCss(c.className) : ''}>{c.name}</strong>
           <span className="muted small">{[c.specName ? spaced(c.specName) : null, c.className].filter(Boolean).join(' ')}{c.itemLevel ? ` · ${Math.round(c.itemLevel)}` : ''}</span>
         </span>
-      </span>
+      </a>
+      {/* Picking one here makes it your main character: the card and your profile open on it */}
+      {card.characters.length > 1 && (
+        <select
+          className="side-char-pick"
+          value={card.characters.find((n) => n.toLowerCase() === c.name.toLowerCase()) ?? c.name}
+          disabled={saving}
+          aria-label="Character to show"
+          title="Your main character: the menu and your profile open on it"
+          onChange={(e) => {
+            setSaving(true);
+            const name = e.target.value;
+            saveProfileSettings({ mainCharacter: name }).then(() => onSwitch(name)).catch(() => setSaving(false));
+          }}
+        >
+          {card.characters.map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      )}
       {card.of > 0 && (
-        <span className="side-char-chips">
+        <a href={profileLink(c)} className="side-char-chips" tabIndex={-1}>
           <span className="side-char-chip">Avg parse<strong className={parseCss(card.parse)}>{card.parse ?? '–'}</strong></span>
           <span className="side-char-chip">Raids<strong>{card.attended} of {card.of}</strong></span>
-        </span>
+        </a>
       )}
-      <span className="side-char-cta">View your profile<Glyph name="chevron" size={14} /></span>
-    </a>
+      <a href={profileLink(c)} className="side-char-cta">View your profile<Glyph name="chevron" size={14} /></a>
+    </div>
   );
 }
 
@@ -91,14 +123,14 @@ export default function Sidebar({ page }: { page: Page }) {
       {/* Phones: your character's portrait in the top bar opens your profile */}
       {ready && (
         <a href={profileLink(ready.character!)} className={`side-portrait-button ${ready.character!.className ? classCss(ready.character!.className) + '-border' : ''}`} aria-label="Your profile">
-          <ClassIcon className={ready.character!.className ?? ''} spec={ready.character!.specName} size={28} />
+          <Portrait card={ready} size={28} />
         </a>
       )}
       <button type="button" className="ghost icon-only menu-toggle" aria-expanded={open} aria-controls="side-menu" aria-label={open ? 'Close menu' : 'Menu'} onClick={() => setOpen((o) => !o)}>
         <Glyph name={open ? 'close' : 'menu'} size={20} />
       </button>
 
-      {ready && <CharacterCard card={ready} on={page === 'me'} />}
+      {ready && <CharacterCard key={ready.character!.name} card={ready} on={page === 'me'} onSwitch={() => reloadCard().then(setCard)} />}
       {discord && card && card.state !== 'ready' && <ClaimCard pending={card.state === 'pending'} />}
 
       {/* Guests (a shared link, not signed in) only see the analysis they were sent */}

@@ -228,7 +228,8 @@ export async function profileData(session: Session): Promise<ProfileData> {
 /**
  * The sidebar's card: their main character with a few numbers, and links from character names to
  * profiles (their own, plus everyone whose profile is open to the guild or public). Kept small: it's
- * asked for on every page load.
+ * asked for on every page load. It also fixes the spelling of their claims to match the logs
+ * ("suy bean" -> "Suy Bean").
  */
 export async function sideCard(session: Session): Promise<SideCard> {
   const uid = session.uid;
@@ -250,24 +251,38 @@ export async function sideCard(session: Session): Promise<SideCard> {
     const theirs: { discord_id: string; character: string }[] = (await rest(`bot_claims?status=eq.approved&discord_id=in.(${ids})&select=discord_id,character`).catch(() => [])) ?? [];
     for (const c of theirs) links[c.character.toLowerCase()] = `/c/${share.get(c.discord_id)}`;
   }
-  const approved = claims.filter((c) => c.status === 'approved');
-  for (const c of approved) links[c.character.toLowerCase()] = `/#/me?character=${encodeURIComponent(c.character)}`;
 
-  const empty = { character: null, parse: null, attended: 0, of: 0, latestNight: null, openGoals: 0, links };
-  if (!approved.length) return { state: claims.some((c) => c.status === 'pending') ? 'pending' : 'none', ...empty };
+  // Each of your characters' kills, to spell them as the logs do and to pick the one to show
+  const live = claims.filter((c) => c.status !== 'rejected');
+  const histories = await Promise.all(live.map((c) => historyFor(c.character).catch(() => null)));
+  await Promise.all(live.map((c, i) => {
+    const game = histories[i]?.latest?.name;
+    if (!game || game === c.character || game.toLowerCase() !== c.character.toLowerCase()) return null;
+    c.character = game;
+    return rest(`bot_claims?id=eq.${encodeURIComponent(c.id)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ character: game }) }).catch(() => null);
+  }));
+  const approved = live.map((c, i) => ({ c, h: histories[i] })).filter((x) => x.c.status === 'approved');
+  for (const { c } of approved) links[c.character.toLowerCase()] = `/#/me?character=${encodeURIComponent(c.character)}`;
 
+  const empty = { character: null, characters: [], parse: null, attended: 0, of: 0, latestNight: null, openGoals: 0, links };
+  if (!approved.length) return { state: live.some((c) => c.status === 'pending') ? 'pending' : 'none', ...empty };
+
+  // Your main character; without one, whoever raided most recently
   const wanted = String((user as { main_character?: string }).main_character ?? '').toLowerCase();
-  const main = approved.find((c) => c.character.toLowerCase() === wanted) ?? approved[0];
+  const lastKill = (x: (typeof approved)[number]) => x.h?.raids[0]?.date ?? '';
+  const pick = approved.find((x) => x.c.character.toLowerCase() === wanted) ?? [...approved].sort((a, b) => lastKill(b).localeCompare(lastKill(a)))[0];
+  const { c: main, h: history } = pick;
   const key = main.character.toLowerCase();
-  const history = await historyFor(main.character).catch(() => null);
   const recent4 = list.raids.filter((r) => r.startTime && r.card && Date.now() - new Date(r.startTime).getTime() <= 4 * WEEK);
   const last = history?.raids[0];
   const host = last ? raids.find((r) => r.code === last.code)?.host ?? list.raids.find((r) => r.code === last.code)?.host : undefined;
-  // The game's spelling of the name, so the link matches names in raids too
-  if (history?.latest?.name) links[history.latest.name.toLowerCase()] = links[key];
   return {
     state: 'ready',
-    character: { name: history?.latest?.name || main.character, className: history?.latest?.className ?? null, specName: history?.latest?.specName ?? null, itemLevel: history?.latest?.itemLevel ?? null },
+    character: {
+      name: main.character, realm: main.realm ?? history?.latest?.realm ?? null,
+      className: history?.latest?.className ?? null, specName: history?.latest?.specName ?? null, itemLevel: history?.latest?.itemLevel ?? null,
+    },
+    characters: approved.map((x) => x.c.character),
     parse: history?.recent.parse ?? null,
     attended: recent4.filter((r) => r.card!.raiders.some((p) => p.name.toLowerCase() === key)).length,
     of: recent4.length,

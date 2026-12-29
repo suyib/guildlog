@@ -7,8 +7,12 @@ const PART = /^\p{L}[\p{L}'’-]{0,14}\p{L}$/u;
 
 export const NAME_RULE = 'a first and a last name, letters only (e.g. Rune Tjaman)';
 
-/** "rune  tjaman" or a first and last name given separately -> "rune tjaman"; null when it isn't a first and last name. */
+/** A name part as the game writes it: "rune" or "RUNE" -> "Rune". Mixed case is kept as typed ("McRae"). */
+export const nameCase = (part: string) =>
+  part === part.toLowerCase() || part === part.toUpperCase() ? part.charAt(0).toUpperCase() + part.slice(1).toLowerCase() : part;
+
+/** "rune  tjaman" or a first and last name given separately -> "Rune Tjaman"; null when it isn't a first and last name. */
 export function fullName(first: string, last?: string): string | null {
   const parts = (last === undefined ? first : `${first} ${last}`).trim().split(/\s+/);
-  return parts.length === 2 && parts.every((p) => PART.test(p)) ? parts.join(' ') : null;
+  return parts.length === 2 && parts.every((p) => PART.test(p)) ? parts.map(nameCase).join(' ') : null;
 }

@@ -676,7 +676,9 @@ export interface SideCard {
   /** none: nothing claimed; pending: waiting for an officer; ready: a character to show. */
   state: 'none' | 'pending' | 'ready';
   /** Their main character (or first approved one). */
-  character: { name: string; className: string | null; specName: string | null; itemLevel: number | null } | null;
+  character: { name: string; realm: string | null; className: string | null; specName: string | null; itemLevel: number | null } | null;
+  /** All their approved characters, to pick which one the card (and profile) opens on. */
+  characters: string[];
   /** Average parse over the last 4 weeks (healers by healing). */
   parse: number | null;
   /** Guild raids attended in the last 4 weeks. */

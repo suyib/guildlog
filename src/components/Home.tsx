@@ -131,7 +131,7 @@ export function HomeExtras() {
   // The latest raid's achievements, plus perfect attendance
   const last = d.latestRaids.find((r) => r.card && r.startTime && (r.card.summarized ?? r.card.kills) >= r.card.kills);
   const achievements = [
-    ...(last ? raidAchievements(last.card!, { code: last.code, start: new Date(last.startTime!).getTime(), zones: d.zones }) : []),
+    ...(last ? raidAchievements(last.card!, { host: last.host, code: last.code, start: new Date(last.startTime!).getTime(), zones: d.zones }) : []),
     ...[attendanceAchievement(d.roster)].filter((a): a is NonNullable<typeof a> => !!a),
   ];
   return (

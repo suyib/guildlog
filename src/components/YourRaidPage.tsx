@@ -64,7 +64,7 @@ export default function YourRaidPage() {
   const nightLink = `/?log=${encodeURIComponent(`https://${d.host}/reports/${d.code}`)}`;
   const fightLink = (b: YourRaid['bosses'][number]) => `/?log=${encodeURIComponent(`https://${d.host}/reports/${d.code}?fight=${b.fightId}&source=${b.playerId}`)}`;
   const unit = d.healer ? 'HPS' : 'DPS';
-  const achievements = raidAchievements(d.card, { code: d.code, start: d.startTime, zones: home?.zones });
+  const achievements = raidAchievements(d.card, { host: d.host, code: d.code, start: d.startTime, zones: home?.zones });
   const summary = d.pages.summary;
   const pointsOf = (name: string) => summary.fields?.find((f) => f.name === name)?.value ?? '';
 

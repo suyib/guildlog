@@ -706,7 +706,10 @@ a.side-user-link:hover .side-user-name > .muted { color: var(--link); }
   background: linear-gradient(120deg, rgba(var(--primary-tint), 0.12), transparent 60%), var(--surface);
   border: 1px solid var(--line); color: var(--ink); transition: border-color 0.15s, transform 0.15s;
 }
-.side-char:hover, .side-char:focus-visible { border-color: var(--gold-dim); transform: translateY(-1px); text-decoration: none; }
+.side-char:hover, .side-char:focus-within { border-color: var(--gold-dim); }
+.side-char-top, .side-char-chips { color: inherit; }
+.side-char a:hover { text-decoration: none; }
+.side-char-pick { height: 32px; font-size: 13px; }
 .side-char.on { border-color: var(--gold-dim); }
 .side-char-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .side-char-portrait { display: grid; place-items: center; flex: none; padding: 1px; border: 2px solid var(--line); border-radius: 10px; overflow: hidden; }
@@ -714,6 +717,7 @@ a.side-user-link:hover .side-user-name > .muted { color: var(--link); }
 .side-char-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .side-char-who strong { font-size: 16px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-char-chips { display: flex; gap: 6px; }
+.side-char-chips:hover .side-char-chip { background: var(--hover); }
 .side-char-chip { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 5px 6px; border-radius: 8px; background: var(--raised); font-size: 11px; color: var(--ink-2); }
 .side-char-chip strong { font-size: 14px; }
 .side-char-chip strong:not([class*='parse-']) { color: var(--ink); }
@@ -1028,6 +1032,9 @@ progress.ptip-spell-bar::-moz-progress-bar { background: var(--gold); }
 }
 .ach-badge .boss-icon.big { width: 52px; height: 52px; border-radius: 50%; }
 .ach-text { min-width: 0; }
+.ach-text > span { display: block; }
+a.ach-link { color: inherit; transition: border-color 0.15s, transform 0.15s; }
+a.ach-link:hover, a.ach-link:focus-visible { text-decoration: none; border-color: var(--gold); transform: translateY(-1px); }
 .ach-kind { font: 700 11px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold-deep); }
 .ach-name { font-size: 18px; font-weight: 800; color: var(--gold); text-shadow: 0 1px 0 #000; line-height: 1.2; }
 .ach-sub { color: var(--ink-2); font-size: 13px; }

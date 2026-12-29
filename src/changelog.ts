@@ -9,6 +9,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.57.0',
+    date: '2026-12-29',
+    changes: [
+      'The menu card shows your character\u2019s picture from the game (as on your profile), and anyone with more than one character can pick which one it shows. That choice is your main character, so your profile opens on it too. Without a main character, it shows whoever raided most recently.',
+      'Character names are written the way the game writes them: \u201csuy bean\u201d becomes \u201cSuy Bean\u201d. New claims are fixed as they\u2019re made, and existing ones match the logs the next time their owner opens the site.',
+      'Achievements link to where they happened: a first kill, record or deathless kill opens that fight, Full Clear and Not a Single Wipe open the night, and Perfect Attendance opens the roster.',
+    ],
+  },
+  {
     version: '0.56.0',
     date: '2026-12-29',
     changes: [
