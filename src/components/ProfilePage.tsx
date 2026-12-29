@@ -3,24 +3,28 @@
 // work on, your bests and milestones. Raids: every guild raid they were in, each opening that
 // night's pages. Progress & goals: the parse trend, each boss, the report officers see for you
 // (worded for you), your goals and suggested ones. Gear: what you last wore and your item level raid
-// by raid. Settings: your main character, goal DMs, who can see your profile and its share link.
+// by raid. Warcraft Logs: their rankings there, raid by raid (All Stars, best and median, boss by
+// boss). Settings: your main character, goal DMs, who can see your profile and its share link.
 import { useEffect, useState } from 'react';
 import type { CharacterRaid, GoalKind, PerformanceCharacter, PlayerGoal, ProfileCharacter, ProfileData, ProfileVisibility } from '../../server/types';
 import { goalText, milestones } from '../../server/milestones';
-import { type PerfChoice, RANK_LABEL, addGoal, loadMyPerformance, loadPortrait, loadProfile, removeGoal, saveProfileSettings, setProfileVisibility } from '../api';
-import { n0 } from '../format';
+import type { WclCharacter } from '../../server/wclCharacter';
+import { type PerfChoice, RANK_LABEL, addGoal, loadMyPerformance, loadProfile, loadWclCharacter, removeGoal, saveProfileSettings, setProfileVisibility } from '../api';
+import { mmss, n0 } from '../format';
 import { go, hashParam } from '../url';
 import { GearTable } from './charts';
 import { EmbedView, MdBlock } from './Embed';
 import Glyph from './Glyph';
 import { ShareButton } from './ResultView';
-import { ClassIcon, EmptyNote, GameIcon, TileIcon, classCss, parseCss } from './icons';
+import { BossIcon, ClassIcon, EmptyNote, GameIcon, TileIcon, classCss, parseCss } from './icons';
+import { useHome } from './Home';
 
 const TABS = [
   ['overview', 'Overview'],
   ['raids', 'Raids'],
   ['progress', 'Progress & goals'],
   ['gear', 'Gear'],
+  ['rankings', 'Warcraft Logs'],
   ['settings', 'Settings'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
@@ -48,6 +52,20 @@ export default function ProfilePage() {
   useEffect(() => {
     loadProfile().then(setData).catch((e) => setError((e as Error).message));
   }, []);
+  // Their page on Warcraft Logs: pictures, level and rankings in the guild's raids
+  const home = useHome();
+  const [wcl, setWcl] = useState<WclCharacter | null>(null);
+  const current = data?.characters.find((x) => x.name.toLowerCase() === pick?.toLowerCase()) ?? data?.characters[0] ?? null;
+  const zoneIds = (home?.zones ?? []).map((z) => z.id).slice(0, 4);
+  useEffect(() => {
+    setWcl(null);
+    const r = current?.lastRaid;
+    if (!current || !r || !current.realm || home === undefined) return;
+    let live = true;
+    loadWclCharacter({ host: r.host, reportCode: r.code, name: current.name, server: current.realm, zones: zoneIds, healer: current.healer }).then((w) => live && setWcl(w));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.name, current?.realm, current?.lastRaid?.code, home === undefined, zoneIds.join(',')]);
 
   if (error) return <section className="panel"><h1>Your profile</h1><p className="error">{error}</p></section>;
   if (!data) return <section className="panel home-loading" aria-busy="true"><span className="spinner" aria-hidden="true" /><span className="muted">Reading your profile&hellip;</span></section>;
@@ -64,7 +82,7 @@ export default function ProfilePage() {
   return (
     <>
       {c ? (
-        <CharacterHero c={c} main={data.mainCharacter?.toLowerCase() === c.name.toLowerCase()} mainName={data.mainCharacter} all={data.characters} onPick={(name) => show(tab, name)} />
+        <CharacterHero c={c} wcl={wcl} zoneName={(id) => home?.zones.find((z) => z.id === id)?.name ?? 'Raid'} main={data.mainCharacter?.toLowerCase() === c.name.toLowerCase()} mainName={data.mainCharacter} all={data.characters} onPick={(name) => show(tab, name)} />
       ) : (
         <section className="panel">
           <h1>Your profile</h1>
@@ -82,22 +100,17 @@ export default function ProfilePage() {
       {c && tab === 'raids' && <RaidsTab c={c} />}
       {c && tab === 'progress' && <ProgressTab c={c} />}
       {c && tab === 'gear' && <GearTab c={c} />}
+      {c && tab === 'rankings' && <WclTab c={c} wcl={wcl} zoneName={(id) => home?.zones.find((z) => z.id === id)?.name ?? 'Raid'} />}
       {(tab === 'settings' || !c) && <SettingsTab data={data} onChange={setData} />}
     </>
   );
 }
 
-/** The character's name, class and spec, with a switcher for anyone with more than one. */
-function CharacterHero({ c, main, mainName, all, onPick }: { c: ProfileCharacter; main: boolean; mainName: string | null; all: ProfileCharacter[]; onPick: (name: string) => void }) {
-  const [portrait, setPortrait] = useState<string | null>(null);
-  useEffect(() => {
-    setPortrait(null);
-    if (!c.lastRaid || !c.realm) return;
-    let live = true;
-    loadPortrait({ host: c.lastRaid.host, reportCode: c.lastRaid.code, name: c.name, server: c.realm }).then((u) => live && setPortrait(u));
-    return () => { live = false; };
-  }, [c.name, c.realm, c.lastRaid?.code]);
-  const r = c.lastRaid;
+/** The character's name, class and spec, their portrait from the game, their All Stars in each raid, and a switcher for anyone with more than one. */
+function CharacterHero({ c, wcl, zoneName, main, mainName, all, onPick }: { c: ProfileCharacter; wcl: WclCharacter | null; zoneName: (id: number) => string; main: boolean; mainName: string | null; all: ProfileCharacter[]; onPick: (name: string) => void }) {
+  const portrait = wcl?.avatar ?? null;
+  const level = c.level ?? wcl?.level ?? null;
+  const stars = (wcl?.zones ?? []).filter((z) => z.allStars);
   return (
     <header className={`panel char-hero ${c.className ? `${classCss(c.className)}-border` : ''}`}>
       {portrait ? <img className="portrait big" src={portrait} width={72} height={72} alt="" /> : c.className ? <ClassIcon className={c.className} spec={c.specName} size={72} /> : <span className="kpi-icon big"><Glyph name="users" size={28} /></span>}
@@ -106,12 +119,24 @@ function CharacterHero({ c, main, mainName, all, onPick }: { c: ProfileCharacter
         <h1 className={c.className ? classCss(c.className) : ''}>{c.name}</h1>
         <div className="char-hero-facts">
           {c.className && <span className="with-icon"><ClassIcon className={c.className} spec={c.specName} size={18} />{c.specName ? `${spaced(c.specName)} ` : ''}{c.className}</span>}
-          {c.level && <span>Level {c.level}</span>}
+          {level && <span>Level {level}</span>}
           {c.itemLevel && <span>Item level <strong>{c.itemLevel}</strong></span>}
           {!c.className && <span className="muted">Not seen in a raid yet</span>}
           {c.status !== 'approved' && <span className="badge badge-warn">Claim waiting for an officer</span>}
+          {wcl && <a href={wcl.wclUrl} target="_blank" rel="noreferrer" className="small">On Warcraft Logs</a>}
         </div>
       </div>
+      {stars.length > 0 && (
+        <div className="char-hero-stars">
+          {stars.map((z) => (
+            <div key={z.zoneId} className="star-chip" title={`All Stars in ${zoneName(z.zoneId)} on Warcraft Logs`}>
+              <span className="star-chip-zone">{zoneName(z.zoneId)}</span>
+              <span className="star-chip-cell"><span className="muted small">All Stars</span><strong>{Math.round(z.allStars!.points)}</strong></span>
+              <span className="star-chip-cell"><span className="muted small">Rank</span><strong className="rank-num">{z.allStars!.rank ? n0(z.allStars!.rank) : '–'}</strong></span>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="char-hero-side">
         <label className="char-pick">
           <span className="sr-only">Character</span>
@@ -124,7 +149,7 @@ function CharacterHero({ c, main, mainName, all, onPick }: { c: ProfileCharacter
           </select>
           {all.length < 2 && <span className="muted small">Add another with /claim in Discord</span>}
         </label>
-        {r && c.status === 'approved' && <a className="button" href={nightLink(r.host, r.code, c.name)}>Your latest night</a>}
+        {c.lastRaid && c.status === 'approved' && <a className="button" href={nightLink(c.lastRaid.host, c.lastRaid.code, c.name)}>Your latest night</a>}
       </div>
     </header>
   );
@@ -201,6 +226,62 @@ function Overview({ c, onTab }: { c: ProfileCharacter; onTab: (t: Tab) => void }
             </section>
           )}
         </div>
+      </div>
+    </>
+  );
+}
+
+// ---------- Warcraft Logs ----------
+
+/** Their rankings on Warcraft Logs, raid by raid: best and median performance, All Stars, and each boss. */
+function WclTab({ c, wcl, zoneName }: { c: ProfileCharacter; wcl: WclCharacter | null; zoneName: (id: number) => string }) {
+  const zones = wcl?.zones ?? [];
+  const [zoneId, setZoneId] = useState<number | null>(null);
+  const z = zones.find((x) => x.zoneId === zoneId) ?? zones[0];
+  const unit = c.healer ? 'HPS' : 'DPS';
+  if (!c.lastRaid || !c.realm) return <section className="panel"><EmptyNote icon="inv_misc_book_09">Their Warcraft Logs rankings show here once they&rsquo;ve been in a guild raid.</EmptyNote></section>;
+  if (!wcl) return <section className="panel home-loading" aria-busy="true"><span className="spinner" aria-hidden="true" /><span className="muted">Reading Warcraft Logs&hellip;</span></section>;
+  if (!z) return <section className="panel"><EmptyNote icon="inv_misc_book_09">No rankings on Warcraft Logs yet for the guild&rsquo;s raids. <a href={wcl.wclUrl} target="_blank" rel="noreferrer">Open their page on Warcraft Logs</a>.</EmptyNote></section>;
+  const ranked = z.bosses.filter((b) => b.kills > 0);
+  return (
+    <>
+      {zones.length > 1 && (
+        <div className="seg" role="tablist" aria-label="Raid">
+          {zones.map((x) => <button key={x.zoneId} type="button" role="tab" aria-selected={x === z} className={x === z ? 'on' : ''} onClick={() => setZoneId(x.zoneId)}>{zoneName(x.zoneId)}</button>)}
+        </div>
+      )}
+      <div className="kpis">
+        <Kpi glyph="bars" label="Best performance average" value={z.bestAverage === null ? '–' : z.bestAverage.toFixed(1)} valueCls={parseCss(z.bestAverage)} sub={`${zoneName(z.zoneId)}, by ${unit}`} />
+        <Kpi glyph="pulse" label="Median performance" value={z.medianAverage === null ? '–' : z.medianAverage.toFixed(1)} valueCls={parseCss(z.medianAverage)} sub={`${ranked.reduce((t, b) => t + b.kills, 0)} kills logged`} />
+        <Kpi glyph="check" label="All Stars points" value={z.allStars ? z.allStars.points.toFixed(1) : '–'} sub="for the best kill of each boss" />
+        <Kpi glyph="target" label="All Stars rank" value={z.allStars?.rank ? n0(z.allStars.rank) : '–'} sub={z.allStars?.regionRank ? `${n0(z.allStars.regionRank)} in the region` : 'in the world'} />
+      </div>
+      <div className={wcl.render ? 'wcl-layout' : ''}>
+      <section className="panel">
+        <h2 className="panel-title">{zoneName(z.zoneId)} on Warcraft Logs</h2>
+        <div className="scroll">
+          <table className="grid">
+            <thead><tr><th>Boss</th><th className="r">Best %</th><th className="r">Highest {unit}</th><th className="r">Kills</th><th className="r">Fastest</th><th className="r">Median</th><th className="r">All Stars</th><th className="r">Rank</th></tr></thead>
+            <tbody>
+              {z.bosses.map((b) => (
+                <tr key={b.encounterId} className={b.kills ? '' : 'muted'}>
+                  <td><span className="with-icon"><BossIcon id={b.encounterId} size="small" />{b.name}</span></td>
+                  <td className={`r strong ${parseCss(b.best)}`}>{b.best === null ? '–' : Math.floor(b.best)}</td>
+                  <td className="r">{b.bestAmount === null ? '–' : n0(b.bestAmount)}</td>
+                  <td className="r">{b.kills}</td>
+                  <td className="r">{b.fastest === null ? '–' : mmss(b.fastest)}</td>
+                  <td className={`r ${parseCss(b.median)}`}>{b.median === null ? '–' : Math.floor(b.median)}</td>
+                  <td className="r">{b.allStars ? b.allStars.points.toFixed(1) : '–'}</td>
+                  <td className="r">{b.allStars?.rank ? n0(b.allStars.rank) : '–'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted small">From Warcraft Logs, read at most once an hour. <a href={wcl.wclUrl} target="_blank" rel="noreferrer">Open their page on Warcraft Logs</a>.</p>
+      </section>
+      {/* The game's full-body picture of the character, as on Warcraft Logs */}
+      {wcl.render && <figure className="panel char-render"><img src={wcl.render} alt={`${c.name} in the game`} loading="lazy" /></figure>}
       </div>
     </>
   );

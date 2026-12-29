@@ -1,6 +1,9 @@
+// A character from Warcraft Logs: their portrait (and full-body picture), level and raid rankings.
+//   GET ?host=&code=&name=&server=[&zones=1,2&healer=1]
+// code: one of their reports, for its region. zones: raids to rank them in (at most 4).
 import { json, requireSession } from '../server/auth.js';
-import { characterPortrait, portraitsEnabled } from '../server/blizzard.js';
 import { reportRegion } from '../server/pack.js';
+import { wclCharacter } from '../server/wclCharacter.js';
 
 const regionCache = new Map<string, string | null>();
 
@@ -12,13 +15,15 @@ export async function GET(req: Request): Promise<Response> {
   const code = q.get('code') ?? '';
   const name = q.get('name') ?? '';
   const server = q.get('server') ?? '';
-  if (!portraitsEnabled() || !host || !code || !name || !server) return json({ url: null });
+  const zones = (q.get('zones') ?? '').split(',').map(Number).filter((z) => Number.isInteger(z) && z > 0);
+  if (!host || !code || !name || !server) return json({ url: null });
   try {
     if (!regionCache.has(code)) regionCache.set(code, await reportRegion(host, code));
     const region = regionCache.get(code);
-    const url = region ? await characterPortrait(region, server, name) : null;
-    // Portraits rarely change; let the browser keep the answer for a day.
-    return json({ url }, 200, { 'Cache-Control': 'private, max-age=86400' });
+    if (!region) return json({ url: null });
+    const c = await wclCharacter(host, region, server, name, zones, q.get('healer') === '1');
+    // Kept by the browser for an hour: rankings change after raids, pictures rarely
+    return json({ url: c.avatar, ...c }, 200, { 'Cache-Control': 'private, max-age=3600' });
   } catch {
     return json({ url: null });
   }

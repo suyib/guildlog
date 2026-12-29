@@ -30,6 +30,7 @@ import type {
   SnapshotTarget,
   YourRaid,
 } from '../server/types';
+import type { WclCharacter } from '../server/wclCharacter';
 
 /** Viewing a shared analysis without signing in: nothing else is asked for, and nothing reloads the page. */
 let publicView = false;
@@ -129,17 +130,23 @@ export const loadSaved = (id: string) => call<AnalysisResult>(`/api/history?id=$
 
 export interface Progress { label: string; state: 'loading' | 'done' | 'failed'; seconds?: number }
 
-const portraitCache = new Map<string, Promise<string | null>>();
-/** Character portrait URL from the Blizzard API (null when not set up or not found). */
-export function loadPortrait(p: { host: string; reportCode: string; name: string; server?: string | null }): Promise<string | null> {
+const portraitCache = new Map<string, Promise<WclCharacter | null>>();
+/**
+ * A character from Warcraft Logs: portrait, full-body picture, level and (for the zones asked) their
+ * rankings. Null when they can't be found. reportCode: one of their reports, for its region.
+ */
+export function loadWclCharacter(p: { host: string; reportCode: string; name: string; server?: string | null; zones?: number[]; healer?: boolean }): Promise<WclCharacter | null> {
   if (!p.server || publicView) return Promise.resolve(null);
-  const key = `${p.host}|${p.reportCode}|${p.server}|${p.name}`;
+  const zones = (p.zones ?? []).join(',');
+  const key = `${p.host}|${p.reportCode}|${p.server}|${p.name}|${zones}|${p.healer ? 1 : 0}`;
   if (!portraitCache.has(key)) {
-    const q = new URLSearchParams({ host: p.host, code: p.reportCode, name: p.name, server: p.server });
-    portraitCache.set(key, call<{ url: string | null }>(`/api/portrait?${q}`).then((r) => r.url).catch(() => null));
+    const q = new URLSearchParams({ host: p.host, code: p.reportCode, name: p.name, server: p.server, ...(zones ? { zones } : {}), ...(p.healer ? { healer: '1' } : {}) });
+    portraitCache.set(key, call<WclCharacter & { url: string | null }>(`/api/portrait?${q}`).then((r) => ('wclUrl' in r ? r : null)).catch(() => null));
   }
   return portraitCache.get(key)!;
 }
+/** Just the character's portrait URL (null when not found). */
+export const loadPortrait = (p: { host: string; reportCode: string; name: string; server?: string | null }) => loadWclCharacter(p).then((c) => c?.avatar ?? null);
 
 /**
  * Runs an analysis as several short requests so long fights don't time out:

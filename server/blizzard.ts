@@ -3,7 +3,7 @@
 // Classic-family realms use different profile namespaces; we try each until one answers.
 // Set BLIZZARD_PROFILE_NAMESPACES (comma-separated) once you know which one WoW Forever uses.
 
-const DEFAULT_NAMESPACES = ['profile-classicann', 'profile-classic1x', 'profile-classic'];
+const DEFAULT_NAMESPACES = ['profile-forever', 'profile-classicann', 'profile-classic1x', 'profile-classic'];
 let token: { value: string; exp: number } | null = null;
 
 async function getToken(): Promise<string | null> {
@@ -37,8 +37,9 @@ export async function characterPortrait(region: string, realm: string, name: str
   if (!t || !/^(us|eu|kr|tw)$/.test(region)) return null;
   const configured = (process.env.BLIZZARD_PROFILE_NAMESPACES ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   const namespaces = configured.length ? configured : DEFAULT_NAMESPACES;
-  const charSlug = encodeURIComponent(name.toLowerCase());
-  for (const ns of namespaces) {
+  // WoW Forever names have two parts: try them hyphenated as well as as they are
+  const slugs = [...new Set([name.toLowerCase().replace(/\s+/g, '-'), name.toLowerCase()])].map(encodeURIComponent);
+  for (const ns of namespaces) for (const charSlug of slugs) {
     try {
       const url = `https://${region}.api.blizzard.com/profile/wow/character/${realmSlug(realm)}/${charSlug}/character-media?namespace=${ns}-${region}&locale=en_US`;
       const res = await fetch(url, { headers: { Authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(4000) });

@@ -4,6 +4,7 @@ import { buildFindings, buildSnapshot, findGaps, healingFeedback, insightFeedbac
 import { ADVICE, LIMITS, asLine, say } from '../server/coach';
 import type { Fight, PlayerTables } from '../server/wcl';
 import { healingFrom, seriesFrom, seriesFromSeconds, survivalFrom } from '../server/dashboard';
+import { renderBase, zoneFrom } from '../server/wclCharacter';
 import { statTooltip } from '../src/statInfo';
 import { cooldownFor, expectedCooldowns } from '../server/cooldowns';
 import { digestFromPack } from '../server/fightDigest';
@@ -102,6 +103,26 @@ assert.equal(sv.avoidableTotal, 3000);
 assert.equal(sv.compared, 8);
 const tank = survivalFrom(taken, 1, [1, 2], ids)!;
 assert.equal(tank.abilities.find((a) => a.name === 'Cleave')?.avoidable, false, 'tank-only damage is not avoidable');
+
+// Character pictures: from a render link, a thumbnail, or the character's and realm's IDs
+const RB = 'https://render.worldofwarcraft.com/forever-eu/character/6949/43/7453483-';
+assert.equal(renderBase({ media: 'https://render.worldofwarcraft.com/classic-eu/character/6949/43/7453483-avatar.jpg' }, 'eu'), RB);
+assert.equal(renderBase({ global: { thumbnail: '6949/43/7453483-avatar.jpg' } }, 'eu'), RB);
+assert.equal(renderBase({ global: { id: 7453483, name: 'Suy Bean', realm: { id: 6949, slug: 'normal' } } }, 'eu'), RB);
+assert.equal(renderBase({ items: [] }, 'eu'), null);
+// Rankings from Warcraft Logs' zoneRankings
+const zr = zoneFrom(1047, {
+  bestPerformanceAverage: 21.1, medianPerformanceAverage: 21.1,
+  allStars: [{ points: 323.96, rank: 21810, regionRank: 9000 }],
+  rankings: [
+    { encounter: { id: 3491, name: 'Bandalar, Summit Guardian' }, rankPercent: 8.2, medianPercent: 8.2, totalKills: 1, bestAmount: 463.5, fastestKill: 181000, allStars: { points: 39.01, rank: 24863 } },
+    { encounter: { id: 3492, name: 'Council of Thorns' }, rankPercent: null, medianPercent: null, totalKills: 0, bestAmount: 0, fastestKill: 0, allStars: null },
+  ],
+})!;
+assert.equal(zr.allStars?.rank, 21810);
+assert.equal(zr.bosses[0].fastest, 181);
+assert.equal(zr.bosses[1].fastest, null, 'no kill, no fastest time');
+assert.equal(zoneFrom(1, null), null);
 
 // Stat tooltips explain the stat for the class
 assert.ok(statTooltip('Hit', 'Hunter')!.includes('raid bosses'));

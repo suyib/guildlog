@@ -9,6 +9,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.58.0',
+    date: '2026-12-29',
+    changes: [
+      'Character portraits now load: they come from Warcraft Logs (the game\u2019s own pictures), so nothing has to be set up. They show on your profile and on the menu card.',
+      'New Warcraft Logs tab on your profile: for each of the guild\u2019s raids, your best and median performance, All Stars points and rank, and boss by boss your best %, highest DPS (HPS for healers), kills, fastest kill, median and All Stars, next to the game\u2019s full-body picture of your character. Read at most once an hour.',
+      'Your profile header shows your level and All Stars points and rank in each raid, with a link to your page on Warcraft Logs.',
+    ],
+  },
+  {
     version: '0.57.0',
     date: '2026-12-29',
     changes: [

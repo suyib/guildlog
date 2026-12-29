@@ -28,7 +28,7 @@ Every analysis is saved to the database (Supabase or any Postgres, such as Neon)
    - `SESSION_SECRET`: a long random string (e.g. `openssl rand -hex 32`)
    - `WCL_CLIENT_ID`, `WCL_CLIENT_SECRET`
    - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, or `DATABASE_URL`
-4. **Optional, character portraits**: create a client at https://develop.battle.net/access/clients and add `BLIZZARD_CLIENT_ID` and `BLIZZARD_CLIENT_SECRET` in Vercel. Without them the class icon is shown instead. If portraits don't appear, set `BLIZZARD_PROFILE_NAMESPACES` to the namespace your realms use (e.g. `profile-classicann`).
+4. **Optional, character levels**: character portraits, full-body pictures and Warcraft Logs rankings come from Warcraft Logs (its copy of the game's data), with nothing to set up. A Blizzard client (`BLIZZARD_CLIENT_ID` and `BLIZZARD_CLIENT_SECRET` from https://develop.battle.net/access/clients) adds character levels where Warcraft Logs has none, and is the fallback for portraits; `BLIZZARD_PROFILE_NAMESPACES` overrides the namespaces tried (`profile-forever` first).
 5. **Domain**: the live site is https://guildlog.uk. In Vercel → Project → Settings → Domains it's added with `www.guildlog.uk` and `guildlog-pi.vercel.app` redirecting to it. The app builds share links from whatever domain it's opened on, so no code changes are needed when the domain changes.
 
 Changing `APP_PASSWORD` doesn't sign people out; changing `SESSION_SECRET` does.
