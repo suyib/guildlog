@@ -835,6 +835,8 @@ export interface YourRaid {
   /** Their other characters in this raid (the switcher), and whether this one is someone else's (an officer looking). */
   others: string[];
   lookingAtSomeoneElse: boolean;
+  /** Someone else's night, opened by a guild member: the numbers only, without the feedback. */
+  dataOnly?: boolean;
   /** The bot's pages, exactly as they're DMed. */
   pages: { summary: SiteEmbed; rotation: SiteEmbed; damage: SiteEmbed; gear: SiteEmbed; survival: SiteEmbed };
   bosses: {

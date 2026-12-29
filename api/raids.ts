@@ -10,7 +10,7 @@
 //   GET ?view=check&code=  officers: what's stored for a raid, kill by kill, and why something might be missing
 //   POST { read, fresh? }  officers: read a raid now (fresh, guild masters and admins: from the start again)
 //   POST { goal } / { removeGoal }  anyone signed in with Discord: add or remove a personal goal for their own character
-//   GET ?view=myraid&host=&raid=&character=  one character's raid: the bot's DM pages and more (own characters; officers, raid leaders and loot council: anyone)
+//   GET ?view=myraid&host=&raid=&character=  one character's raid: the bot's DM pages and more (anyone's numbers; the feedback for their owner, officers, raid leaders and loot council)
 //   GET ?view=performance&range=raid|4w|8w[&host=&raid=]  officers, raid leaders and loot council: the /performance report
 //   GET ?view=perfchar&…&character=        the same for one character, with who claimed them and the officer note
 //   POST { perfDm: { range, host?, raid?, character? } }  …and sent to them as a DM
@@ -50,10 +50,11 @@ export async function GET(req: Request): Promise<Response> {
     }
     if (view === 'myraid') {
       const session = await readSession(req.headers.get('cookie'), process.env.SESSION_SECRET!);
-      if (!session?.uid) return json({ error: 'Sign in with Discord to see your raid.' }, 403);
-      const { rank } = await liveRank(session);
+      if (!session) return json({ error: 'Sign in to see raid nights.' }, 403);
+      // Anyone signed in can open anyone's night (the numbers); the feedback is for its owner and officers
+      const lookup = session.uid ? can((await liveRank(session)).rank, 'lookup') : false;
       try {
-        return json(await yourRaid(session.uid, can(rank, 'lookup'), { host: params.get('host') ?? '', code: params.get('raid') ?? '', character: params.get('character') }));
+        return json(await yourRaid(session.uid ?? null, lookup, { host: params.get('host') ?? '', code: params.get('raid') ?? '', character: params.get('character') }));
       } catch (e) {
         return json({ error: (e as Error).message }, 400);
       }

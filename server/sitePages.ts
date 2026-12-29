@@ -16,9 +16,15 @@ const q = encodeURIComponent;
 const plain = (e: { title?: string; description?: string; fields?: SiteEmbed['fields']; footer?: { text: string } }): SiteEmbed =>
   ({ title: e.title, description: e.description, fields: e.fields, footer: e.footer });
 
+/** Feedback in the bot's pages: shown only to the character's owner and to officers, raid leaders and loot council. */
+const FEEDBACK = /^(what went well|what to work on)$/i;
+const dataOnly = (e: SiteEmbed): SiteEmbed => ({ ...e, fields: e.fields?.filter((f) => !FEEDBACK.test(f.name.trim())) });
+
 /**
  * One character's raid. `character` defaults to the person's first claimed character in the raid.
- * Their own characters only, unless `canLookup` (officers, raid leaders, loot council: like /check).
+ * Anyone in the guild can open anyone's: the numbers are on Warcraft Logs anyway. The feedback (what
+ * went well, what to work on) and goals are only for their owner, and for `canLookup` (officers,
+ * raid leaders, loot council: like /check).
  */
 export async function yourRaid(uid: string | null, canLookup: boolean, req: { host: string; code: string; character?: string | null }): Promise<YourRaid> {
   const claims = uid ? (await claimsFor(uid).catch(() => [])).filter((c) => c.status !== 'rejected') : [];
@@ -26,9 +32,9 @@ export async function yourRaid(uid: string | null, canLookup: boolean, req: { ho
   const names = new Set(digest.fights.flatMap((f) => f.players.map((p) => p.name.toLowerCase())));
   const mineHere = claims.filter((c) => names.has(c.character.toLowerCase()));
   const wanted = req.character?.trim() || mineHere[0]?.character;
-  if (!wanted) throw new Error(claims.length ? 'None of your characters was in this raid.' : 'Claim your character with /claim in Discord to see your raid here.');
+  if (!wanted) throw new Error(claims.length ? 'None of your characters was in this raid. Pick someone from the raid to see their night.' : 'Pick someone from the raid to see their night, or claim your character with /claim in Discord to see yours here.');
   const own = claims.some((c) => c.character.toLowerCase() === wanted.toLowerCase());
-  if (!own && !canLookup) throw new Error('You can only see your own characters. Officers, raid leaders and loot council can look anyone up.');
+  const feedback = own || canLookup;
   const claim = claims.find((c) => c.character.toLowerCase() === wanted.toLowerCase());
   const built = personalPages(digest, wanted, claim?.realm ?? null);
   if (!built) throw new Error(`${wanted} isn’t in any boss kill read for this raid yet.`);
@@ -64,7 +70,8 @@ export async function yourRaid(uid: string | null, canLookup: boolean, req: { ho
     itemLevel: [...rows].reverse().find((r) => r.p.itemLevel)?.p.itemLevel ?? null,
     others: own ? mineHere.map((c) => c.character).filter((c) => c.toLowerCase() !== me.name.toLowerCase()) : [],
     lookingAtSomeoneElse: !own,
-    pages: { summary: plain(pages.summary), rotation: plain(pages.rotation), damage: plain(pages.damage), gear: plain(pages.gear), survival: plain(pages.survival) },
+    dataOnly: !feedback,
+    pages: Object.fromEntries((['summary', 'rotation', 'damage', 'gear', 'survival'] as const).map((k) => [k, feedback ? plain(pages[k]) : dataOnly(plain(pages[k]))])) as YourRaid['pages'],
     bosses,
     vsLast: await vsLastRaid(me.name, digest.code, healer).catch(() => null),
     goals: own && uid ? (await goalsFor(uid).catch(() => [])).filter((g) => g.character.toLowerCase() === me.name.toLowerCase()) : [],

@@ -9,6 +9,14 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.59.0',
+    date: '2026-12-29',
+    changes: [
+      'Anyone signed in can open anyone\u2019s night: pick them on Whole night, or click their name under Who was there (on the whole night and on Past raids cards). It shows their numbers boss by boss, the same as on Warcraft Logs. What went well and what to work on stay private to them (and officers, raid leaders and loot council), and goals to them.',
+      'Names under Who was there open that player\u2019s night instead of their profile.',
+    ],
+  },
+  {
     version: '0.58.2',
     date: '2026-12-29',
     changes: [

@@ -1,7 +1,8 @@
 // Your raid: one character's night, the same five pages the bot DMs after a raid (Quick summary,
 // Rotation & cooldowns, Damage or Healing, Gear & stats, Survival), plus the boss list, your last
-// raid, your goals, the raid's achievements and your consumables. Your own characters; officers,
-// raid leaders and loot council can open anyone's (like /check).
+// raid, your goals, the raid's achievements and your consumables. Anyone signed in can open anyone's
+// night; the feedback is only shown to its owner and to officers, raid leaders and loot council, and
+// goals only to the owner.
 import { useEffect, useState } from 'react';
 import type { YourRaid } from '../../server/types';
 import { loadYourRaid, markNightSeen } from '../api';
@@ -96,7 +97,9 @@ export default function YourRaidPage() {
         {!d.lookingAtSomeoneElse && <a className="button ghost" href={`/#/me?character=${encodeURIComponent(d.character)}`}>Your profile</a>}
         <ShareButton path={address(d.host, d.code, d.character, tab)} label="Copy link" />
       </div>
-      {d.lookingAtSomeoneElse && <p className="muted small">You&rsquo;re looking at {d.character}&rsquo;s raid as an officer. They see the same page.</p>}
+      {d.lookingAtSomeoneElse && (d.dataOnly
+        ? <p className="muted small">You&rsquo;re seeing {d.character}&rsquo;s numbers for this raid. What went well, what to work on and goals are only shown to them.</p>
+        : <p className="muted small">You&rsquo;re looking at {d.character}&rsquo;s raid as an officer. They see the same page.</p>)}
       {d.pending > 0 && <p className="warning">{d.pending} boss kill{d.pending === 1 ? ' is' : 's are'} still being read; open the page again in a minute to include {d.pending === 1 ? 'it' : 'them'}.</p>}
 
       <div className="seg tabs-seg" role="tablist" aria-label="Pages">
@@ -110,10 +113,12 @@ export default function YourRaidPage() {
       {tab === 'summary' && (
         <>
           <EmbedFields embed={summary} skip={['What went well', 'What to work on', 'Personal bests']} />
-          <div className="grid-2 feedback">
-            <section className="panel"><h2 className="panel-title">What went well</h2><MdBlock text={pointsOf('What went well')} className="md-good" /></section>
-            <section className="panel"><h2 className="panel-title">What to work on</h2><MdBlock text={pointsOf('What to work on')} className="md-work" /></section>
-          </div>
+          {!d.dataOnly && (
+            <div className="grid-2 feedback">
+              <section className="panel"><h2 className="panel-title">What went well</h2><MdBlock text={pointsOf('What went well')} className="md-good" /></section>
+              <section className="panel"><h2 className="panel-title">What to work on</h2><MdBlock text={pointsOf('What to work on')} className="md-work" /></section>
+            </div>
+          )}
           <section className="panel">
             <h2 className="panel-title">Boss by boss</h2>
             <div className="scroll">
@@ -137,7 +142,7 @@ export default function YourRaidPage() {
           </section>
           <div className="grid-3">
             <section className="panel">
-              <h2 className="panel-title">Against your last raid</h2>
+              <h2 className="panel-title">{d.lookingAtSomeoneElse ? 'Against their last raid' : 'Against your last raid'}</h2>
               {d.vsLast ? (
                 <p className="small">
                   {d.vsLast.parse !== null && d.vsLast.parseNow !== null && <>Average parse <Delta v={d.vsLast.parseNow - d.vsLast.parse} /> ({d.vsLast.parse} to {d.vsLast.parseNow}) · </>}
@@ -147,7 +152,7 @@ export default function YourRaidPage() {
               ) : <p className="muted small">Shows here once you have an earlier raid on Past raids.</p>}
             </section>
             <section className="panel">
-              <h2 className="panel-title">Your goals</h2>
+              <h2 className="panel-title">{d.lookingAtSomeoneElse ? 'Goals' : 'Your goals'}</h2>
               {d.lookingAtSomeoneElse ? <p className="muted small">Goals are only shown to their owner.</p> : d.goals.filter((g) => !g.achievedAt).length ? (
                 <ul className="goal-list">
                   {d.goals.filter((g) => !g.achievedAt).map((g) => {
@@ -172,7 +177,7 @@ export default function YourRaidPage() {
           {tab === 'survival' && <ConsumablesGrid bosses={d.bosses} />}
         </>
       )}
-      <p className="muted small">The same pages the bot sends you by DM after a raid.</p>
+      <p className="muted small">{d.lookingAtSomeoneElse ? 'The same pages the bot sends them by DM after a raid.' : 'The same pages the bot sends you by DM after a raid.'}</p>
     </div>
   );
 }

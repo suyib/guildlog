@@ -29,3 +29,16 @@ export default function ProfileName({ name, className }: { name: string; classNa
     </a>
   );
 }
+
+/** A name in a raid that opens that player's night: their numbers boss by boss (anyone in the guild can see them). */
+export function NightName({ name, className, host, code }: { name: string; className: string; host: string; code: string }) {
+  return (
+    <a
+      href={`/#/me/raid?host=${encodeURIComponent(host)}&raid=${encodeURIComponent(code)}&character=${encodeURIComponent(name)}`}
+      className={`profile-link ${classCss(className)}`}
+      title={`Open ${name}'s night`}
+    >
+      {name}
+    </a>
+  );
+}
