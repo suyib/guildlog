@@ -5,9 +5,12 @@ import type { ReactNode } from 'react';
 
 const WOWHEAD = 'https://www.wowhead.com/forever';
 
-/** An item or spell name that shows its Wowhead tooltip on hover. Plain text when there's no ID. */
+/** Warcraft Logs' ID for auto attacks: on Wowhead, spell 1 is an unrelated old test spell. */
+const MELEE_ID = 1;
+
+/** An item or spell name that shows its Wowhead tooltip on hover. Plain text when there's no real ID. */
 export default function Wowhead({ type, id, children, className = '' }: { type: 'item' | 'spell'; id: number | null | undefined; children: ReactNode; className?: string }) {
-  if (!id || id <= 0) return <span className={className}>{children}</span>;
+  if (!id || id <= 0 || (type === 'spell' && id === MELEE_ID)) return <span className={className}>{children}</span>;
   return (
     <a className={`wh-link ${className}`.trim()} href={`${WOWHEAD}/${type}=${id}`} target="_blank" rel="noreferrer">
       {children}

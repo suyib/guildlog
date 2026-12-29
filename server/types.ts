@@ -671,6 +671,25 @@ export interface ProfileData {
   goalDms: boolean;
 }
 
+/** The sidebar's "you" card, and which names on the site open a profile. */
+export interface SideCard {
+  /** none: nothing claimed; pending: waiting for an officer; ready: a character to show. */
+  state: 'none' | 'pending' | 'ready';
+  /** Their main character (or first approved one). */
+  character: { name: string; className: string | null; specName: string | null; itemLevel: number | null } | null;
+  /** Average parse over the last 4 weeks (healers by healing). */
+  parse: number | null;
+  /** Guild raids attended in the last 4 weeks. */
+  attended: number;
+  of: number;
+  /** The latest guild raid that character was in, for "Your latest night". */
+  latestNight: { host: string; code: string; date: string } | null;
+  /** Goals not reached yet, for that character. */
+  openGoals: number;
+  /** Lowercased character name to its profile: your own, and anyone who shares theirs with the guild. */
+  links: Record<string, string>;
+}
+
 /** The whole night: the raid card plus everyone's numbers across all the boss kills. */
 export interface RaidOverview {
   host: string;

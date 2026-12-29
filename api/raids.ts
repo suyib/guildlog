@@ -2,6 +2,7 @@
 //   GET              every saved raid with its card (calendar, attendance, progress)
 //   GET ?view=home[&days=N]  the home page (and Guild page): guild, next raid, latest raids, highlights, recent analyses; N days for the numbers (default 56)
 //   GET ?view=profile  the signed-in person's profile and claimed characters
+//   GET ?view=card     the sidebar's card (their main character) and which names open a profile
 // (One function for all three, to stay within the free Vercel plan's function limit.)
 //   POST { url }     officers: add a raid from a Warcraft Logs link; it's read over the next runs
 //   POST { delete }  guild masters and admins: remove a raid and everything stored for it
@@ -24,7 +25,7 @@ import { json, readSession, requireSession } from '../server/auth.js';
 import { bossRanks } from '../server/bossRanks.js';
 import { addGoal, removeGoal } from '../server/goals.js';
 import { approvedClaimsFor, claimsFor } from '../server/discord/store.js';
-import { homeData, profileData, setProfileSettings, setVisibility, sharedProfile, visibilityOf } from '../server/home.js';
+import { homeData, profileData, setProfileSettings, setVisibility, sharedProfile, sideCard, visibilityOf } from '../server/home.js';
 import { auditTask } from '../server/discord/audit.js';
 import { liveRank, requireAbility, requireOfficer, requireRank } from '../server/officers.js';
 import { can } from '../server/ranks.js';
@@ -82,6 +83,11 @@ export async function GET(req: Request): Promise<Response> {
     }
     if (view === 'boss') {
       return json(await bossRanks(params.get('host') ?? '', Number(params.get('encounter')), params.get('metric') ?? '', params.get('scope') ?? ''), 200, { 'Cache-Control': 'private, max-age=600' });
+    }
+    if (view === 'card') {
+      const session = await readSession(req.headers.get('cookie'), process.env.SESSION_SECRET!);
+      if (!session) return json({ error: 'Sign in first.' }, 403);
+      return json(await sideCard(session), 200, { 'Cache-Control': 'private, max-age=60' });
     }
     if (view === 'home' || view === 'profile') {
       const session = await readSession(req.headers.get('cookie'), process.env.SESSION_SECRET!);

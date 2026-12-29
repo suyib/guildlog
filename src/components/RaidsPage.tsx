@@ -11,8 +11,9 @@ import { PlayerTipBox } from './PlayerTip';
 import { ZoneRanks, useHome } from './Home';
 import { ShareButton } from './ResultView';
 import { go, hashParam } from '../url';
-import { BossIcon, classCss, ClassIcon, EmptyNote, RoleIcon, SeverityDot, TileIcon } from './icons';
+import { BossIcon, ClassIcon, EmptyNote, RoleIcon, SeverityDot, TileIcon } from './icons';
 import { GAME } from '../../server/game';
+import ProfileName from './ProfileName';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const ROLE_LABEL = { tank: 'Tanks', healer: 'Healers', dps: 'Damage', unknown: 'Role not known' } as const;
@@ -420,7 +421,7 @@ function RaidCardView({ raid, raids, archiveDays, canDelete, officer, onDeleted,
                       <PlayerTipBox name={p.name} className={p.className} specName={p.specName} role={p.role} lines={[{ label: 'Kills tonight', value: `${p.bosses} of ${c.kills}` }]} />
                       <RoleIcon role={p.role} />
                       <ClassIcon className={p.className} spec={p.specName} size={16} />
-                      <span className={classCss(p.className)}>{p.name}</span>
+                      <ProfileName name={p.name} className={p.className} />
                       {c.kills > 0 && p.bosses < c.kills && <span className="muted small">{p.bosses}/{c.kills}</span>}
                     </span>
                   ))}

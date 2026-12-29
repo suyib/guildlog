@@ -4,7 +4,7 @@
 // raid leaders and loot council can open anyone's (like /check).
 import { useEffect, useState } from 'react';
 import type { YourRaid } from '../../server/types';
-import { loadYourRaid } from '../api';
+import { loadYourRaid, markNightSeen } from '../api';
 import { raidAchievements } from '../achievements';
 import { mmss, n0 } from '../format';
 import { goalText } from '../../server/milestones';
@@ -45,6 +45,8 @@ export default function YourRaidPage() {
     loadYourRaid(host, raid, character).then((d) => {
       if (!live) return;
       setData(d);
+      // The sidebar's "Your latest night" stops showing as new
+      if (!d.lookingAtSomeoneElse) markNightSeen(d.code);
       go(address(d.host, d.code, d.character, tab), true);
     }).catch((e) => live && setError((e as Error).message));
     return () => { live = false; };
@@ -91,6 +93,7 @@ export default function YourRaidPage() {
           </select>
         )}
         <a className="button ghost" href={nightLink}>Whole night</a>
+        {!d.lookingAtSomeoneElse && <a className="button ghost" href={`/#/me?character=${encodeURIComponent(d.character)}`}>Your profile</a>}
         <ShareButton path={address(d.host, d.code, d.character, tab)} label="Copy link" />
       </div>
       {d.lookingAtSomeoneElse && <p className="muted small">You&rsquo;re looking at {d.character}&rsquo;s raid as an officer. They see the same page.</p>}

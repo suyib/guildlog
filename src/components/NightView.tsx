@@ -11,6 +11,7 @@ import { PlayerTipBox } from './PlayerTip';
 import Achievements from './Achievements';
 import { useHome } from './Home';
 import { raidAchievements } from '../achievements';
+import ProfileName from './ProfileName';
 
 const hm = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.round((s % 3600) / 60)}m` : `${Math.round(s / 60)}m`);
 const spaced = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1 $2');
@@ -88,7 +89,7 @@ export default function NightView({ data, onBoss, onPlayer, onRefresh, refreshin
                 <div className="comp-label">{role === 'tank' ? 'Tanks' : role === 'healer' ? 'Healers' : 'Damage'} ({list.length})</div>
                 <div className="comp-list">
                   {list.map((p) => (
-                    <span key={p.name} className="comp-chip static ptip" tabIndex={0}><PlayerTipBox name={p.name} className={p.className} specName={p.specName} role={p.role} lines={[{ label: 'Kills tonight', value: `${p.bosses} of ${c.kills}` }]} /><RoleIcon role={p.role} /><ClassIcon className={p.className} spec={p.specName} size={16} /><span className={classCss(p.className)}>{p.name}</span>{c.kills > 0 && p.bosses < c.kills && <span className="muted small">{p.bosses}/{c.kills}</span>}</span>
+                    <span key={p.name} className="comp-chip static ptip" tabIndex={0}><PlayerTipBox name={p.name} className={p.className} specName={p.specName} role={p.role} lines={[{ label: 'Kills tonight', value: `${p.bosses} of ${c.kills}` }]} /><RoleIcon role={p.role} /><ClassIcon className={p.className} spec={p.specName} size={16} /><ProfileName name={p.name} className={p.className} />{c.kills > 0 && p.bosses < c.kills && <span className="muted small">{p.bosses}/{c.kills}</span>}</span>
                   ))}
                 </div>
               </div>

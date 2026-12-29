@@ -24,7 +24,8 @@ const gapTotal = (s: PlayerSnapshot) => Math.round(s.gaps.reduce((t, g) => t + g
 
 interface Row { label: string; s: PlayerSnapshot; me?: boolean; sameClass: boolean }
 
-export default function ResultView({ result }: { result: AnalysisResult }) {
+/** onCompare: opens "Compare with someone in another log" on the analyze form (not on shared links). */
+export default function ResultView({ result, onCompare }: { result: AnalysisResult; onCompare?: () => void }) {
   const { section, view } = useNav();
   const healing = view === 'healing' ? result.dashboard?.healing ?? result.player.healing : undefined;
   const me = result.player;
@@ -49,6 +50,15 @@ export default function ResultView({ result }: { result: AnalysisResult }) {
           {spaced(me.specName)} {me.className}, so only general stats are compared (DPS, parse, active time, item level, downtime, deaths, damage taken and
           shared buffs). Rotation and cooldown comparisons are skipped.
         </p>
+      )}
+      {section === 'overview' && onCompare && result.comparisons.length === 0 && (
+        <div className="compare-callout">
+          <span>
+            <strong>Compare yourself with anyone</strong>
+            <p>Put this fight side by side with someone in this raid, or with a top {spaced(me.specName)} {me.className} from any Warcraft Logs report: casts, cooldowns, damage, gear and stats.</p>
+          </span>
+          <button type="button" className="ghost" onClick={onCompare}>Compare with another log</button>
+        </div>
       )}
       {section === 'overview' && (healing ? <HealingOverview result={result} h={healing} /> : <Overview result={result} />)}
       {section === 'rotation' && <Rotation result={result} all={all} />}

@@ -7,6 +7,7 @@ import { n0 } from '../format';
 import Glyph from './Glyph';
 import { Schedule, mainZone } from './Home';
 import PlayerTip from './PlayerTip';
+import ProfileName from './ProfileName';
 import { outcome } from './RaidsPage';
 import { classCss, ClassIcon, EmptyNote, parseCss, RoleIcon, TileIcon } from './icons';
 
@@ -143,7 +144,7 @@ function GuildComposition({ roster, rankings, period }: { roster: HomeData['rost
                             { label: 'Raids', value: `${p.raids} of ${p.of}` },
                           ]}
                         >
-                          <span className={classCss(p.className)}>{p.name}</span>
+                          <ProfileName name={p.name} className={p.className} />
                         </PlayerTip>
                         {p.itemLevel ? <span className="ilvl-badge">{Math.round(p.itemLevel)}</span> : null}
                       </li>
@@ -255,7 +256,7 @@ function Attendance({ raids, range, onRange, onSelect, officer }: { raids: Saved
               {people.map((p) => (
                 <tr key={p.name}>
                   <td>
-                    <span className={`with-icon ${classCss(p.className)}`}><ClassIcon className={p.className} size={16} />{p.name}</span>
+                    <span className="with-icon"><ClassIcon className={p.className} size={16} /><ProfileName name={p.name} className={p.className} /></span>
                     {inRange.length >= 3 && p.nights.size === inRange.length && <span className="perfect-att" title="Perfect attendance in this period">Perfect attendance</span>}
                   </td>
                   <td className="r">{p.nights.size} / {inRange.length}</td>
@@ -301,12 +302,12 @@ function BenchHelper({ people, raids }: { people: { name: string; className: str
         <div>
           <div className="comp-label">Fairest to sit next</div>
           <p className="muted small">Regulars who haven&rsquo;t missed a raid (or missed the fewest).</p>
-          <ul className="bench-list">{next.map((p) => <li key={p.name}><span className={classCss(p.className)}>{p.name}</span> <span className="muted small">{raids - p.nights.size} missed</span></li>)}</ul>
+          <ul className="bench-list">{next.map((p) => <li key={p.name}><ProfileName name={p.name} className={p.className} /> <span className="muted small">{raids - p.nights.size} missed</span></li>)}</ul>
         </div>
         <div>
           <div className="comp-label">Due a spot</div>
           <p className="muted small">Regulars who&rsquo;ve sat out or missed the most.</p>
-          {due.length ? <ul className="bench-list">{due.map((p) => <li key={p.name}><span className={classCss(p.className)}>{p.name}</span> <span className="muted small">{raids - p.nights.size} missed</span></li>)}</ul> : <p className="muted small">Nobody: every regular has been in every raid.</p>}
+          {due.length ? <ul className="bench-list">{due.map((p) => <li key={p.name}><ProfileName name={p.name} className={p.className} /> <span className="muted small">{raids - p.nights.size} missed</span></li>)}</ul> : <p className="muted small">Nobody: every regular has been in every raid.</p>}
         </div>
       </div>
       <p className="muted small">From the logs only: it can&rsquo;t tell sitting out from being away, so use it as a starting point.</p>

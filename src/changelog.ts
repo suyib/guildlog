@@ -9,6 +9,19 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.56.0',
+    date: '2026-12-29',
+    changes: [
+      'Your character now sits at the top of the menu as a card (portrait, spec, item level, average parse and raids) with a \u201cView your profile\u201d button. Under it, \u201cYou\u201d has Latest night (marked new until you open it) and Your goals (with how many are still open). Your main character is the one shown. Not claimed yet? The card says how. On phones, your portrait in the top bar opens your profile.',
+      'Character names on the roster, attendance, best parses, raid cards and Your night link to their profile (dotted underline) when its owner shares it with the guild or publicly, and yours always link to your own.',
+      'The home page points you to your latest night until you\u2019ve opened it, or tells you how to claim a character.',
+      'Comparing is easier to find: after picking a player, a line offers someone in this fight or anyone in another log, and the analysis overview has a \u201cCompare with another log\u201d button that opens it.',
+      'Bot DMs after a raid have a Your profile button, and Your night has one too.',
+      'Fixed: Shadow Word: Death showed as avoidable damage on every fight. Damage you do to yourself (Shadow Word: Death, Hellfire, Life Tap, Bloodrage, Demonic Runes, sapper charges) is never counted as avoidable now. Stored fights are worked out again the next time they\u2019re opened.',
+      'Fixed: hovering Melee opened an unrelated Wowhead tooltip.',
+    ],
+  },
+  {
     version: '0.55.1',
     date: '2026-12-15',
     changes: [

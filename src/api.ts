@@ -21,6 +21,7 @@ import type {
   ProfileVisibility,
   GoalKind,
   SharedProfile,
+  SideCard,
   RaidCheck,
   RaidOverview,
   RaidsList,
@@ -76,6 +77,26 @@ export const loadHome = (days?: number) => call<HomeData>(`/api/raids?view=home$
 export const loadBossRanks = (host: string, encounter: number, metric: BossRanks['metric'], scope: BossRanks['scope']) =>
   call<BossRanks>(`/api/raids?view=boss&host=${encodeURIComponent(host)}&encounter=${encounter}&metric=${metric}&scope=${scope}`);
 export const loadProfile = () => call<ProfileData>('/api/raids?view=profile');
+let cardPromise: Promise<SideCard | null> | null = null;
+/** The sidebar's card and which names open a profile (asked once per page load, only when signed in). */
+export const loadCard = () => (cardPromise ??= loadMe().then((me) => (me.signedIn ? call<SideCard>('/api/raids?view=card') : null)).catch(() => null));
+
+/** "Your latest night" shows as new until it's been opened (remembered in this browser). */
+const SEEN_NIGHT = 'gl-seen-night';
+export const nightSeen = (code: string) => {
+  try {
+    return localStorage.getItem(SEEN_NIGHT) === code;
+  } catch {
+    return true;
+  }
+};
+export const markNightSeen = (code: string) => {
+  try {
+    localStorage.setItem(SEEN_NIGHT, code);
+  } catch {
+    // Private browsing: it just stays "new"
+  }
+};
 /** A profile's share link (/c/<id>): bests only, if its owner lets you see it. */
 export const loadSharedProfile = (id: string) => call<SharedProfile>(`/api/raids?view=char&id=${encodeURIComponent(id)}`);
 /** Who can see your profile; makes its share link the first time. */

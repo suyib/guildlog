@@ -1,15 +1,68 @@
-// Left-hand menu: app pages, then the sections of the analysis on screen.
+// Left-hand menu: your character card, app pages, then the sections of the analysis on screen.
 import { useEffect, useState } from 'react';
-import { type Me, RANK_LABEL, canLookup, loadMe } from '../api';
+import { type Me, RANK_LABEL, canLookup, loadCard, loadMe, nightSeen } from '../api';
 import { sectionsFor, useNav } from '../nav';
+import type { SideCard } from '../../server/types';
 import Glyph from './Glyph';
+import { ClassIcon, classCss, parseCss } from './icons';
 import { ShareButton } from './ResultView';
 
-export default function Sidebar({ page }: { page: 'analyze' | 'guild' | 'performance' | 'myraid' | 'raids' | 'rankings' | 'history' | 'admin' | 'me' | 'changelog' | 'saved' | 'shared' }) {
+type Page = 'analyze' | 'guild' | 'performance' | 'myraid' | 'raids' | 'rankings' | 'history' | 'admin' | 'me' | 'changelog' | 'saved' | 'shared';
+
+const spaced = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1 $2');
+const profileLink = (c: NonNullable<SideCard['character']>) => `/#/me?character=${encodeURIComponent(c.name)}`;
+const nightLink = (card: SideCard) =>
+  card.latestNight && card.character
+    ? `/#/me/raid?host=${encodeURIComponent(card.latestNight.host)}&raid=${encodeURIComponent(card.latestNight.code)}&character=${encodeURIComponent(card.character.name)}`
+    : null;
+
+/** Your main character as a card that plainly opens your profile. */
+function CharacterCard({ card, on }: { card: SideCard; on: boolean }) {
+  const c = card.character!;
+  return (
+    <a href={profileLink(c)} className={`side-char side-menu${on ? ' on' : ''}`} aria-label={`View your profile: ${c.name}`}>
+      <span className="side-char-top">
+        <span className={`side-char-portrait ${c.className ? classCss(c.className) + '-border' : ''}`}>
+          <ClassIcon className={c.className ?? ''} spec={c.specName} size={40} />
+        </span>
+        <span className="side-char-who">
+          <strong className={c.className ? classCss(c.className) : ''}>{c.name}</strong>
+          <span className="muted small">{[c.specName ? spaced(c.specName) : null, c.className].filter(Boolean).join(' ')}{c.itemLevel ? ` · ${Math.round(c.itemLevel)}` : ''}</span>
+        </span>
+      </span>
+      {card.of > 0 && (
+        <span className="side-char-chips">
+          <span className="side-char-chip">Avg parse<strong className={parseCss(card.parse)}>{card.parse ?? '–'}</strong></span>
+          <span className="side-char-chip">Raids<strong>{card.attended} of {card.of}</strong></span>
+        </span>
+      )}
+      <span className="side-char-cta">View your profile<Glyph name="chevron" size={14} /></span>
+    </a>
+  );
+}
+
+/** Nothing claimed yet, or waiting for an officer: what to do to get a profile. */
+function ClaimCard({ pending }: { pending: boolean }) {
+  return (
+    <div className="side-claim side-menu">
+      <strong>{pending ? 'Claim waiting for an officer' : 'Get your own profile'}</strong>
+      {pending ? (
+        <p>Once an officer approves it, your raids, progress and goals show here. The bot will DM you.</p>
+      ) : (
+        <p>Claim your character in Discord with <code>/claim first_name last_name</code>. Once an officer approves it, your raids, progress and goals show here.</p>
+      )}
+      <a href="/#/me" className="button ghost">{pending ? 'See your claims' : 'How it works'}</a>
+    </div>
+  );
+}
+
+export default function Sidebar({ page }: { page: Page }) {
   const { result, section, setSection, view } = useNav();
   const [me, setMe] = useState<Me | null>(null);
+  const [card, setCard] = useState<SideCard | null>(null);
   useEffect(() => {
     loadMe().then(setMe);
+    loadCard().then(setCard);
   }, []);
   // Phones: the pages, account and links fold into a menu button
   const [open, setOpen] = useState(false);
@@ -23,6 +76,11 @@ export default function Sidebar({ page }: { page: 'analyze' | 'guild' | 'perform
     };
   }, []);
   const sections = sectionsFor(page === 'history' || page === 'changelog' || page === 'raids' || page === 'rankings' || page === 'admin' || page === 'me' || page === 'shared' ? null : result, view);
+  // Discord sign-ins get the character card; the guild password has no profile
+  const discord = me?.signedIn && me.kind === 'discord';
+  const ready = discord && card?.state === 'ready' && card.character ? card : null;
+  const night = ready ? nightLink(ready) : null;
+  const newNight = !!ready?.latestNight && !nightSeen(ready.latestNight.code);
 
   return (
     <aside className={`sidebar${open ? ' menu-open' : ''}`}>
@@ -30,19 +88,41 @@ export default function Sidebar({ page }: { page: 'analyze' | 'guild' | 'perform
         <img className="logo" src="/logo.png" width={36} height={36} alt="" />
         <span className="brand-name">Guild <span>Logs</span></span>
       </a>
+      {/* Phones: your character's portrait in the top bar opens your profile */}
+      {ready && (
+        <a href={profileLink(ready.character!)} className={`side-portrait-button ${ready.character!.className ? classCss(ready.character!.className) + '-border' : ''}`} aria-label="Your profile">
+          <ClassIcon className={ready.character!.className ?? ''} spec={ready.character!.specName} size={28} />
+        </a>
+      )}
       <button type="button" className="ghost icon-only menu-toggle" aria-expanded={open} aria-controls="side-menu" aria-label={open ? 'Close menu' : 'Menu'} onClick={() => setOpen((o) => !o)}>
         <Glyph name={open ? 'close' : 'menu'} size={20} />
       </button>
 
+      {ready && <CharacterCard card={ready} on={page === 'me'} />}
+      {discord && card && card.state !== 'ready' && <ClaimCard pending={card.state === 'pending'} />}
+
       {/* Guests (a shared link, not signed in) only see the analysis they were sent */}
       {me?.signedIn && (
         <nav className="side-nav side-menu" id="side-menu" aria-label="Pages" onClick={() => setOpen(false)}>
-          {/* Grouped by what you're doing: looking at fights, looking at raids, looking after the guild */}
+          {/* Your shortcuts, then grouped by what you're doing: fights, raids, looking after the guild */}
+          {ready && (night || ready.openGoals > 0) && (
+            <>
+              <div className="side-label">You</div>
+              {night && (
+                <a href={night} className={page === 'myraid' ? 'on' : ''}>
+                  <Glyph name="calendar" />Latest night{newNight && <span className="side-badge">new</span>}
+                </a>
+              )}
+              <a href={`${profileLink(ready.character!)}&tab=progress`}>
+                <Glyph name="target" />Your goals{ready.openGoals > 0 && <span className="side-badge">{ready.openGoals}</span>}
+              </a>
+            </>
+          )}
           <div className="side-label">Fights</div>
           <a href="/" className={page === 'analyze' || page === 'saved' ? 'on' : ''}><Glyph name="compass" />Analyze a log</a>
           <a href="/#/history" className={page === 'history' ? 'on' : ''}><Glyph name="clock" />Saved analyses</a>
           <div className="side-label">Raids</div>
-          <a href="/#/raids" className={page === 'raids' || page === 'myraid' ? 'on' : ''}><Glyph name="calendar" />Past raids</a>
+          <a href="/#/raids" className={page === 'raids' || (page === 'myraid' && !ready) ? 'on' : ''}><Glyph name="calendar" />Past raids</a>
           <a href="/#/rankings" className={page === 'rankings' ? 'on' : ''}><Glyph name="bars" />Rankings</a>
           <div className="side-label">Guild</div>
           <a href="/#/guild" className={page === 'guild' ? 'on' : ''}><Glyph name="users" />Roster &amp; attendance</a>
@@ -94,11 +174,11 @@ export default function Sidebar({ page }: { page: 'analyze' | 'guild' | 'perform
         </div>
       )}
 
+      {/* The account: who's signed in, and signing out (the character card above is the way to the profile) */}
       {me?.signedIn && (
-        <div className={`side-user side-menu${page === 'me' ? ' on' : ''}`}>
-          {/* Discord sign-ins open their profile; the guild password has no profile */}
+        <div className="side-user side-menu">
           {me.kind === 'discord' ? (
-            <a href="/#/me" className="side-user-link" title="Your profile and characters" aria-label="Your profile and characters">
+            <a href="/#/me" className="side-user-link" title="Your profile and characters">
               {me.avatar ? <img src={me.avatar} width={28} height={28} alt="" /> : <span className="side-user-blank" aria-hidden="true"><Glyph name="users" size={16} /></span>}
               <span className="side-user-name">
                 {me.name ?? 'Guild member'}

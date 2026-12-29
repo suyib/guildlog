@@ -1,4 +1,5 @@
 // Turns raw Warcraft Logs data into the personal dashboard shown when nothing is compared.
+import { canBeAvoidable } from './gameData.js';
 import type { FightPack } from './pack.js';
 import { detailRoles, num as num0, rankingRows } from './tables.js';
 import type { Dashboard, GearItem, Healing, HealingAbility, SeriesPoint, Survival } from './types.js';
@@ -169,7 +170,6 @@ export function healingFrom(raw: HealingRaw | undefined, sourceId: number, fight
   };
 }
 
-const MELEE = /^(melee|auto attack|attack)$/i;
 const median = (xs: number[]) => {
   if (!xs.length) return 0;
   const s = [...xs].sort((a, b) => a - b);
@@ -180,7 +180,8 @@ const median = (xs: number[]) => {
 /**
  * Damage taken by the player, set against the rest of the raid. An ability counts as
  * "likely avoidable" when it hit fewer than half of the non-tanks: raid-wide damage hits
- * everyone, while things you can step out of only hit the people who stood in them.
+ * everyone, while things you can step out of only hit the people who stood in them. Melee and
+ * damage players do to themselves (Shadow Word: Death, Hellfire) never count.
  */
 export function survivalFrom(taken: any, sourceId: number, tankIds: number[], raidIds: number[]): Survival | undefined {
   const entries: any[] = (taken?.data?.entries ?? taken?.entries ?? []).filter((e: any) => e && e.type !== 'Pet' && e.type !== 'NPC');
@@ -214,7 +215,7 @@ export function survivalFrom(taken: any, sourceId: number, tankIds: number[], ra
         playersHit: hitIds.length,
         raidSize: raid.size,
         raidMedian: Math.round(median([...row.hits.values()])),
-        avoidable: !MELEE.test(a.name) && !tankOnly && nonTanks.length >= 3 && nonTankHits / nonTanks.length < 0.5,
+        avoidable: canBeAvoidable(a.name) && !tankOnly && nonTanks.length >= 3 && nonTankHits / nonTanks.length < 0.5,
       };
     })
     .sort((a, b) => b.total - a.total);

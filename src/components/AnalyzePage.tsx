@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AnalysisResult, CompareChoice, FightBreakdown, RaidOverview, ReportSummary, SavedRaid } from '../../server/types';
 import { type Progress, canLookup, loadBreakdown, loadMe, loadOverall, loadProfile, loadRaids, loadReport, runAnalysis } from '../api';
 import { mmss } from '../format';
@@ -47,6 +47,22 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
   /** Whose whole night you can open: everyone (officers, raid leaders, loot council) or your own characters. */
   const [nightPeople, setNightPeople] = useState<'all' | string[]>([]);
   const [compareWith, setCompareWith] = useState('none');
+  // Comparing with someone else is easy to miss in a dropdown: these let the hint and the result open it
+  const cardRef = useRef<HTMLElement>(null);
+  const compareRef = useRef<HTMLSelectElement>(null);
+  const otherUrlRef = useRef<HTMLInputElement>(null);
+  const [focusOther, setFocusOther] = useState(false);
+  const compareOtherLog = () => {
+    setCompareWith('log');
+    setFocusOther(true);
+    cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  useEffect(() => {
+    if (focusOther && compareWith === 'log') {
+      otherUrlRef.current?.focus({ preventScroll: true });
+      setFocusOther(false);
+    }
+  }, [focusOther, compareWith]);
   // A second log to compare against
   const [otherUrl, setOtherUrl] = useState('');
   const [other, setOther] = useState<ReportSummary | null>(null);
@@ -402,7 +418,7 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
   return (
     <>
       {home && <HomeHero />}
-      <section className="panel analyze-card">
+      <section className="panel analyze-card" ref={cardRef}>
         <h2 className="panel-title">{initial ? 'Shared analysis' : 'Analyze a log'}</h2>
         {!report && <p className="help">
           {initial
@@ -492,7 +508,7 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
             </label>
             <label>
               Compare
-              <select value={compareWith} onChange={(e) => {
+              <select ref={compareRef} value={compareWith} onChange={(e) => {
                 setCompareWith(e.target.value);
                 setAutoRun(true);
               }} disabled={playerId === '' || fightId === OVERALL}>
@@ -505,16 +521,28 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
                       <option key={p.id} value={`p:${p.id}`}>{p.name} ({cls(p.className)})</option>
                     ))}
                 </optgroup>
-                <option value="log">Someone in another log…</option>
+                <option value="log">Someone in another log (paste a link)…</option>
               </select>
             </label>
             <button onClick={onAnalyze} disabled={busy !== null || fightId === '' || (playerId !== '' && compareWith === 'log' && !otherMe)}>
               {busy === 'analysis' ? 'Analyzing…' : 'Analyze'}
             </button>
 
+            {playerId !== '' && fightId !== OVERALL && compareWith === 'none' && (
+              <p className="compare-hint">
+                <Glyph name="users" size={16} />
+                <span>
+                  See how you stack up: compare with{' '}
+                  <button type="button" className="link-button" onClick={() => compareRef.current?.focus()}>someone in this fight</button> or{' '}
+                  <button type="button" className="link-button" onClick={compareOtherLog}>anyone in another log</button>, such as a top parse for your spec on Warcraft Logs.
+                </span>
+              </p>
+            )}
+
             {compareWith === 'log' && (
               <div className="other-log">
                 <div className="other-log-title">Compare with someone in another log</div>
+                <p className="muted small">Any Warcraft Logs report works: another guild&rsquo;s raid, or a top parse for your spec. Paste its link, then pick the boss and player.</p>
                 <form
                   className="row"
                   onSubmit={(e) => {
@@ -525,6 +553,7 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
                   <label className="input-icon">
                     <Glyph name="search" size={18} />
                     <input
+                      ref={otherUrlRef}
                       type="url"
                       placeholder="Paste the other Warcraft Logs report link"
                       value={otherUrl}
@@ -622,7 +651,7 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
           }}
         />
       )}
-      {result && <ResultView result={result} />}
+      {result && <ResultView result={result} onCompare={compareOtherLog} />}
       {home && <HomeExtras />}
     </>
   );

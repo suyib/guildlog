@@ -61,3 +61,16 @@ export const DEFENSE_CAP_NOTE = 'More defense stops bosses critting you: check y
 
 /** A boss's auto attack. */
 export const MELEE_ID = 1;
+
+/** Auto attacks: never "avoidable", since tanks and melee are meant to take them. */
+export const MELEE = /^(melee|auto attack|attack)$/i;
+
+/**
+ * Damage players do to themselves: never "avoidable" and never a reason to move. Shadow Word: Death
+ * hits the priest who cast it, Hellfire burns the warlock channeling it, and so on. GAME CONTENT (Forever)
+ */
+const SELF_DAMAGE = /^(shadow word: death|hellfire( effect)?|life tap|bloodrage|demonic rune|goblin sapper charge)$/i;
+export const isSelfDamage = (name: string) => SELF_DAMAGE.test(name.replace(/\s*\(rank \d+\)$/i, '').trim());
+
+/** Damage taken that could count as "likely avoidable" (not melee, not self-inflicted). */
+export const canBeAvoidable = (name: string) => !MELEE.test(name) && !isSelfDamage(name);

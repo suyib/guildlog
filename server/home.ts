@@ -12,7 +12,7 @@ import { goalsFor } from './goals.js';
 import { rankings, roster, wclGuild, zoneProgress } from './guildPage.js';
 import { discordGuild, guildSettings } from './guildSettings.js';
 import type { Session } from './auth.js';
-import type { HomeData, ProfileCharacter, ProfileData, ProfileVisibility, SavedRaid, SharedProfile } from './types.js';
+import type { HomeData, ProfileCharacter, ProfileData, ProfileVisibility, SavedRaid, SharedProfile, SideCard } from './types.js';
 import { membership } from './officers.js';
 import { LIMITS } from './coach.js';
 import { milestones } from './milestones.js';
@@ -222,6 +222,58 @@ export async function profileData(session: Session): Promise<ProfileData> {
     shareId: u.profile_share ?? null,
     mainCharacter: main,
     goalDms: u.goal_dms !== false,
+  };
+}
+
+/**
+ * The sidebar's card: their main character with a few numbers, and links from character names to
+ * profiles (their own, plus everyone whose profile is open to the guild or public). Kept small: it's
+ * asked for on every page load.
+ */
+export async function sideCard(session: Session): Promise<SideCard> {
+  const uid = session.uid;
+  const [claims, user, sharers, goals, raids, list] = await Promise.all([
+    uid ? claimsFor(uid).catch(() => []) : [],
+    uid ? rest(`site_users?discord_id=eq.${encodeURIComponent(uid)}&select=main_character`).then((r: any[]) => r?.[0] ?? {}).catch(() => ({})) : {},
+    dbEnabled() ? rest('site_users?profile_share=not.is.null&profile_visibility=in.(guild,public)&select=discord_id,profile_share').catch(() => []) : [],
+    uid ? goalsFor(uid).catch(() => []) : [],
+    raidCodes().catch(() => []),
+    listRaids().catch(() => ({ raids: [] as SavedRaid[] })),
+  ]);
+
+  // Names that open a profile: other people's share links first, then your own characters
+  const links: Record<string, string> = {};
+  const shared = ((sharers ?? []) as { discord_id: string; profile_share: string }[]).filter((r) => r.discord_id !== uid && /^[0-9a-f-]{36}$/i.test(r.profile_share));
+  if (shared.length) {
+    const share = new Map(shared.map((r) => [r.discord_id, r.profile_share]));
+    const ids = shared.map((r) => encodeURIComponent(r.discord_id)).join(',');
+    const theirs: { discord_id: string; character: string }[] = (await rest(`bot_claims?status=eq.approved&discord_id=in.(${ids})&select=discord_id,character`).catch(() => [])) ?? [];
+    for (const c of theirs) links[c.character.toLowerCase()] = `/c/${share.get(c.discord_id)}`;
+  }
+  const approved = claims.filter((c) => c.status === 'approved');
+  for (const c of approved) links[c.character.toLowerCase()] = `/#/me?character=${encodeURIComponent(c.character)}`;
+
+  const empty = { character: null, parse: null, attended: 0, of: 0, latestNight: null, openGoals: 0, links };
+  if (!approved.length) return { state: claims.some((c) => c.status === 'pending') ? 'pending' : 'none', ...empty };
+
+  const wanted = String((user as { main_character?: string }).main_character ?? '').toLowerCase();
+  const main = approved.find((c) => c.character.toLowerCase() === wanted) ?? approved[0];
+  const key = main.character.toLowerCase();
+  const history = await historyFor(main.character).catch(() => null);
+  const recent4 = list.raids.filter((r) => r.startTime && r.card && Date.now() - new Date(r.startTime).getTime() <= 4 * WEEK);
+  const last = history?.raids[0];
+  const host = last ? raids.find((r) => r.code === last.code)?.host ?? list.raids.find((r) => r.code === last.code)?.host : undefined;
+  // The game's spelling of the name, so the link matches names in raids too
+  if (history?.latest?.name) links[history.latest.name.toLowerCase()] = links[key];
+  return {
+    state: 'ready',
+    character: { name: history?.latest?.name || main.character, className: history?.latest?.className ?? null, specName: history?.latest?.specName ?? null, itemLevel: history?.latest?.itemLevel ?? null },
+    parse: history?.recent.parse ?? null,
+    attended: recent4.filter((r) => r.card!.raiders.some((p) => p.name.toLowerCase() === key)).length,
+    of: recent4.length,
+    latestNight: last && host ? { host, code: last.code, date: last.date } : null,
+    openGoals: goals.filter((g) => g.character.toLowerCase() === key && !g.achievedAt).length,
+    links,
   };
 }
 

@@ -2,13 +2,14 @@
 // and ranks, recent reports and highlights, best parses and recent analyses. The roster, raid
 // times and attendance are on the Guild page (Roster & attendance).
 import { useEffect, useState } from 'react';
-import type { GuildRankings, HomeData, SavedRaid, ZoneProgress } from '../../server/types';
-import { loadHome } from '../api';
+import type { GuildRankings, HomeData, SavedRaid, SideCard, ZoneProgress } from '../../server/types';
+import { loadCard, loadHome, loadMe, nightSeen } from '../api';
 import { mmss, n0 } from '../format';
 import Glyph from './Glyph';
 import { BossIcon, classCss, ClassIcon, EmptyNote, parseCss } from './icons';
 import { RaidCardBody } from './RaidCard';
 import Achievements from './Achievements';
+import ProfileName from './ProfileName';
 import { attendanceAchievement, raidAchievements } from '../achievements';
 
 export { RANK_CSS, mainZone, Schedule, ZonePicker, ZoneRanks };
@@ -34,6 +35,39 @@ function untilText(iso: string) {
   if (h >= 48) return `in ${Math.round(h / 24)} days`;
   if (h >= 1) return `in ${h}h ${Math.floor((ms % 3_600_000) / 60_000)}m`;
   return `in ${Math.max(1, Math.round(ms / 60_000))} minutes`;
+}
+
+/**
+ * A nudge toward your own pages: your latest night when you haven't opened it yet (for a week after
+ * the raid), or how to get a profile when you haven't claimed a character.
+ */
+function YouNudge() {
+  const [card, setCard] = useState<SideCard | null>(null);
+  const [discord, setDiscord] = useState(false);
+  useEffect(() => {
+    loadMe().then((me) => setDiscord(me.signedIn && me.kind === 'discord'));
+    loadCard().then(setCard);
+  }, []);
+  if (!discord || !card) return null;
+  if (card.state === 'none') {
+    return (
+      <div className="home-nudge">
+        <span><strong>Claim your character</strong><span className="muted small">Use <code>/claim first_name last_name</code> in Discord to get your own profile and raid DMs.</span></span>
+        <a className="button ghost" href="/#/me">How it works</a>
+      </div>
+    );
+  }
+  const night = card.latestNight;
+  const c = card.character;
+  if (card.state !== 'ready' || !night || !c || nightSeen(night.code) || Date.now() - new Date(night.date).getTime() > 7 * 86_400_000) return null;
+  const href = `/#/me/raid?host=${encodeURIComponent(night.host)}&raid=${encodeURIComponent(night.code)}&character=${encodeURIComponent(c.name)}`;
+  return (
+    <div className="home-nudge">
+      <ClassIcon className={c.className ?? ''} spec={c.specName} size={36} />
+      <span><strong>Your night from {new Date(night.date).toLocaleDateString('en-US', { weekday: 'long' })} is ready</strong><span className="muted small">Your numbers boss by boss, what went well and what to work on.</span></span>
+      <a className="button" href={href}>Open</a>
+    </div>
+  );
 }
 
 /** Above "Analyze a log": the guild, its progress, who's signed in, and the next raid. */
@@ -73,6 +107,7 @@ export function HomeHero() {
           )}
         </div>
       </div>
+      <YouNudge />
       {d.nextRaid && (
         <div className="home-next">
           <div className="comp-label">Next raid</div>
@@ -344,7 +379,7 @@ function Rankings({ list }: { list: GuildRankings[] }) {
             <tbody>
               {rows.map((p) => (
                 <tr key={p.name}>
-                  <td><span className={`with-icon ${classCss(p.className)}`}><ClassIcon className={p.className} size={16} />{p.name}</span></td>
+                  <td><span className="with-icon"><ClassIcon className={p.className} size={16} /><ProfileName name={p.name} className={p.className} /></span></td>
                   <td className={`r strong ${parseCss(p.avg)}`}>{p.avg === null ? '–' : Math.round(p.avg)}</td>
                   {p.best.map((v, i) => <td key={i} className={`r ${parseCss(v)}`}>{v === null ? '–' : Math.round(v)}</td>)}
                 </tr>

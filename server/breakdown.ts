@@ -3,12 +3,12 @@
 // same one the Discord bot reads, so the site and Discord always agree.
 import { seriesFromSeconds } from './dashboard.js';
 import { digestFromPack } from './fightDigest.js';
+import { canBeAvoidable } from './gameData.js';
 import type { FightPack } from './pack.js';
 import { raidFeedback } from './raidFeedback.js';
 import { num, rankingRows } from './tables.js';
 import type { FightBreakdown } from './types.js';
 
-const MELEE = /^(melee|auto attack|attack)$/i;
 
 export function breakdownFromPack(host: string, pack: FightPack): FightBreakdown {
   const ref = pack.fight;
@@ -97,7 +97,7 @@ export function breakdownFromPack(host: string, pack: FightPack): FightBreakdown
       icon: typeof r.icon === 'string' ? r.icon : undefined,
       total: r.total,
       playersHit: r.hit.size,
-      avoidable: !MELEE.test(name) && r.nonTankHit.size > 0 && nonTanks >= 3 && r.nonTankHit.size / nonTanks < 0.5,
+      avoidable: canBeAvoidable(name) && r.nonTankHit.size > 0 && nonTanks >= 3 && r.nonTankHit.size / nonTanks < 0.5,
     }))
     .sort((a, b) => b.total - a.total)
     .slice(0, 15);

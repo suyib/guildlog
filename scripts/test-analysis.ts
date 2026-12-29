@@ -90,12 +90,14 @@ const taken = { data: { entries: ids.map((id) => ({
     { name: 'Nova', total: 1000 },
     ...(id <= 2 ? [{ name: 'Cleave', total: 5000 }] : []),
     ...(id === 3 || id === 4 ? [{ name: 'Fire', total: 3000 }] : []),
+    ...(id === 3 ? [{ name: 'Shadow Word: Death', total: 900 }] : []),
   ],
 })) } };
 for (const e of taken.data.entries) e.total = e.abilities.reduce((t, a) => t + a.total, 0);
 const sv = survivalFrom(taken, 3, [1, 2], ids)!;
 assert.equal(sv.abilities.find((a) => a.name === 'Fire')?.avoidable, true);
 assert.equal(sv.abilities.find((a) => a.name === 'Nova')?.avoidable, false);
+assert.equal(sv.abilities.find((a) => a.name === 'Shadow Word: Death')?.avoidable, false, 'self-inflicted damage is not avoidable');
 assert.equal(sv.avoidableTotal, 3000);
 assert.equal(sv.compared, 8);
 const tank = survivalFrom(taken, 1, [1, 2], ids)!;

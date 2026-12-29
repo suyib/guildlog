@@ -239,6 +239,7 @@ export function personalPage(page: Page, digest: RaidDigest, character: string, 
   const best = [...rows].sort((a, b) => ((healer ? b.p.healing?.parse : b.p.parse) ?? -1) - ((healer ? a.p.healing?.parse : a.p.parse) ?? -1))[0];
   const links = row(
     linkButton('Your night on Guild Logs', yourRaidLink(digest.host, digest.code, rows[0].p.name)),
+    linkButton('Your profile', `${env.site()}/#/me?character=${encodeURIComponent(rows[0].p.name)}`),
     linkButton('Open full analysis', siteLink(digest.host, digest.code, best.fight.id, best.p.id)),
     linkButton('Warcraft Logs', `https://${digest.host}/reports/${digest.code}`),
   );

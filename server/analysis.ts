@@ -1,7 +1,7 @@
 import { ADVICE, LIMITS, say } from './coach.js';
 import { GAP_SECONDS, IGNORE_FOR_GAPS, cooldownFor, expectedCooldowns } from './cooldowns.js';
 import { isGeneralBuff } from './buffs.js';
-import { DEFENSE_CAP_NOTE, tankCanBeCritCapped } from './gameData.js';
+import { DEFENSE_CAP_NOTE, isSelfDamage, tankCanBeCritCapped } from './gameData.js';
 import { recapLine } from './insights.js';
 import type { AbilityRow, BuffRow, BuffWindow, Comparison, CooldownUse, Finding, Gap, GearItem, Healing, PlayerSnapshot, Strength } from './types.js';
 import type { Actor, CastEvent, Fight, PlayerTables } from './wcl.js';
@@ -307,7 +307,7 @@ export function buildFindings(me: PlayerSnapshot, comparisons: Comparison[]): Fi
   // 6. Avoidable damage taken (general)
   if (ref) {
     const theirs = new Map(ref.damageTaken.map((d) => [d.name, d.total]));
-    const worse = me.damageTaken.filter((d) => d.total > 1000 && d.total > 2 * (theirs.get(d.name) ?? 0)).slice(0, 3);
+    const worse = me.damageTaken.filter((d) => !isSelfDamage(d.name) && d.total > 1000 && d.total > 2 * (theirs.get(d.name) ?? 0)).slice(0, 3);
     if (worse.length) {
       out.push({
         severity: 'medium',

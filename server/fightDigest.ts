@@ -49,7 +49,7 @@ export interface PlayerDigest {
 }
 
 /** Bump when what's in a digest changes; stored digests are then worked out again from the stored fight. */
-export const DIGEST_VERSION = 11; // 11: WoW Forever rules (no shoulder enchants, Lightning Mastery); 10: casts and cooldowns counted from the fight's events when read in full (the casts table can leave spells out); 9: unused class cooldowns count as 0 uses; 8: flasks, elixirs and food; 7: potions, DoTs, mitigation, death recaps, boss debuffs; 6: from stored fights; 5: healing; 4: pet damage as "<pet> (pet)"; 3: roles
+export const DIGEST_VERSION = 12; // 12: self-inflicted damage (Shadow Word: Death) isn't avoidable; 11: WoW Forever rules (no shoulder enchants, Lightning Mastery); 10: casts and cooldowns counted from the fight's events when read in full (the casts table can leave spells out); 9: unused class cooldowns count as 0 uses; 8: flasks, elixirs and food; 7: potions, DoTs, mitigation, death recaps, boss debuffs; 6: from stored fights; 5: healing; 4: pet damage as "<pet> (pet)"; 3: roles
 
 export interface FightDigest {
   v?: number;
