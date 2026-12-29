@@ -5,6 +5,8 @@ import { ADVICE, LIMITS, asLine, say } from '../server/coach';
 import type { Fight, PlayerTables } from '../server/wcl';
 import { healingFrom, seriesFrom, seriesFromSeconds, survivalFrom } from '../server/dashboard';
 import { renderBase, zoneFrom } from '../server/wclCharacter';
+import { mergeDashboards, mergeSnapshots } from '../server/nightAnalysis';
+import type { PlayerSnapshot } from '../server/types';
 import { statTooltip } from '../src/statInfo';
 import { cooldownFor, expectedCooldowns } from '../server/cooldowns';
 import { digestFromPack } from '../server/fightDigest';
@@ -123,6 +125,34 @@ assert.equal(zr.allStars?.rank, 21810);
 assert.equal(zr.bosses[0].fastest, 181);
 assert.equal(zr.bosses[1].fastest, null, 'no kill, no fastest time');
 assert.equal(zoneFrom(1, null), null);
+
+// Whole night: two kills added up into one analysis
+{
+  const snap = (o: Partial<PlayerSnapshot>): PlayerSnapshot => ({
+    host: 'forever.warcraftlogs.com', reportCode: 'abc', fightId: 1, encounterId: 1, encounterName: 'Boss', kill: true, fightSeconds: 100,
+    name: 'Suy Bean', className: 'Hunter', specName: 'BeastMastery', dps: 0, total: 0, parsePercent: null, activePct: null, itemLevel: 60,
+    abilities: [], castsPerMinute: {}, castCounts: {}, buffs: [], cooldowns: [], gaps: [], castSeconds: [], deaths: [], damageTaken: [], ...o,
+  });
+  const ab = (total: number, hits: number) => ({ name: 'Auto Shot', id: 75, total, share: 1, casts: hits, hits, critPct: 20, missPct: 0, avgHit: total / hits, isPet: false });
+  const kills = [
+    { snap: snap({ fightId: 1, encounterName: 'Chillhowl', total: 10000, parsePercent: 40, activePct: 90, abilities: [ab(10000, 50)], castCounts: { 'Auto Shot': 50 }, cooldowns: [{ name: 'Rapid Fire', cooldownSec: 300, uses: 1, possible: 1, times: [10] }], deaths: [] }), seconds: 100 },
+    { snap: snap({ fightId: 2, encounterName: 'Amethrax', total: 30000, parsePercent: 20, activePct: 100, abilities: [ab(30000, 100)], castCounts: { 'Auto Shot': 100 }, cooldowns: [{ name: 'Rapid Fire', cooldownSec: 300, uses: 1, possible: 2, times: [5] }], deaths: [{ seconds: 50, by: 'Cleave' }] }), seconds: 300 },
+  ].map((k) => ({ ...k, pack: {} as any, dash: { gear: [], stats: [], dpsSeries: [{ t: 0, dps: 1 }] } }));
+  const night = mergeSnapshots(kills);
+  assert.equal(night.fightId, 0);
+  assert.equal(night.total, 40000);
+  assert.equal(night.dps, 100);
+  assert.equal(night.parsePercent, 30);
+  assert.equal(night.activePct, 97.5, 'active time weighted by fight length');
+  assert.equal(night.abilities[0].hits, 150);
+  assert.equal(night.castCounts['Auto Shot'], 150);
+  assert.deepEqual(night.cooldowns[0].times, [10, 105], 'cooldown times run on boss after boss');
+  assert.equal(night.cooldowns[0].possible, 3);
+  assert.equal(night.deaths[0].seconds, 150);
+  assert.match(night.deaths[0].by, /Amethrax/);
+  assert.equal(mergeDashboards(kills).dpsSeries[1].t, 100);
+  assert.ok(Array.isArray(buildFindings(night, [])), 'findings work on a whole night');
+}
 
 // Stat tooltips explain the stat for the class
 assert.ok(statTooltip('Hit', 'Hunter')!.includes('raid bosses'));

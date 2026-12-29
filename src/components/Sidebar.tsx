@@ -165,7 +165,7 @@ export default function Sidebar({ page }: { page: Page }) {
 
       {sections.length > 0 && (
         <nav className="side-nav" aria-label="This analysis">
-          <div className="side-label">This fight</div>
+          <div className="side-label">{result?.player.fightId === 0 ? 'This night' : 'This fight'}</div>
           {sections.map((s) => (
             <button
               key={s.id}
@@ -184,7 +184,8 @@ export default function Sidebar({ page }: { page: Page }) {
         </nav>
       )}
 
-      {sections.length > 0 && result && (
+      {/* A whole night isn't saved as an analysis, so it has no share link of its own */}
+      {sections.length > 0 && result && result.player.fightId !== 0 && (
         <div className="side-card">
           <strong>Share this fight</strong>
           {result.id ? (

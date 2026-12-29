@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AnalysisResult, CompareChoice, FightBreakdown, RaidOverview, ReportSummary, SavedRaid } from '../../server/types';
-import { type Progress, loadBreakdown, loadMe, loadOverall, loadRaids, loadReport, runAnalysis } from '../api';
+import { type Progress, loadBreakdown, loadNightAnalysis, loadMe, loadOverall, loadRaids, loadReport, runAnalysis } from '../api';
 import { mmss } from '../format';
 import { useNav } from '../nav';
 import Glyph from './Glyph';
@@ -97,12 +97,6 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
   const nightPlayers = fightId === OVERALL && hasKills ? fightPlayers.filter((p) => nightPeople === 'all' || nightPeople.includes(p.name.toLowerCase())) : [];
   /** Why no one can be picked on Whole night, said in the (disabled) Player list. */
   const nightNone = !hasKills ? 'Whole raid (no boss kills in this log)' : nightPeople === 'all' ? 'Whole raid' : 'Whole raid (sign in to open anyone\u2019s night)';
-  const openNight = (name: string) => {
-    if (!report) return;
-    go(`/#/me/raid?host=${encodeURIComponent(report.host)}&raid=${encodeURIComponent(report.code)}&character=${encodeURIComponent(name)}`);
-    window.dispatchEvent(new PopStateEvent('popstate'));
-    window.scrollTo({ top: 0 });
-  };
   const me = fightPlayers.find((p) => p.id === playerId);
   const chosen = compareWith.startsWith('p:') ? fightPlayers.find((p) => p.id === Number(compareWith.slice(2))) : undefined;
   const otherPlayers = playersIn(other, otherFightId);
@@ -252,7 +246,7 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
   useEffect(() => {
     if (!autoBreakdown || !report || fightId === '' || busy) return;
     setAutoBreakdown(false);
-    if (fightId === OVERALL) runNight();
+    if (fightId === OVERALL) onAnalyze();
     else runBreakdown();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoBreakdown, report, fightId, busy]);
@@ -365,8 +359,31 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoRun, busy, report, other, fightId, playerId, compareWith, otherFightId, otherPlayerId]);
 
+  /** Whole night with a player picked: every boss kill they were in, as one analysis on this page. */
+  async function runNightPlayer() {
+    const p = fightPlayers.find((x) => x.id === playerId);
+    if (!report || !p) return;
+    setError(null);
+    setResult(null);
+    setBreakdown(null);
+    setNight(null);
+    setProgress([{ label: `Adding up ${p.name}\u2019s boss kills`, state: 'loading' }]);
+    setBusy('analysis');
+    const started = performance.now();
+    try {
+      setResult(await loadNightAnalysis(report.host, report.code, p.name));
+      setProgress([]);
+      showAddress(OVERALL, p.id);
+    } catch (err) {
+      setProgress([{ label: `Adding up ${p.name}\u2019s boss kills`, state: 'failed', seconds: Math.round((performance.now() - started) / 100) / 10 }]);
+      setError((err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function onAnalyze() {
-    if (fightId === OVERALL) return runNight();
+    if (fightId === OVERALL) return playerId === '' ? runNight() : runNightPlayer();
     if (playerId === '') return runBreakdown();
     const f = report?.fights.find((x) => x.id === fightId);
     if (!report || !f || !me) return;
@@ -473,7 +490,7 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
               <select value={fightId} onChange={(e) => {
                 const id = Number(e.target.value);
                 setFightId(id);
-                if (id === OVERALL) setPlayerId('');
+                // The same player stays picked, so switching between a boss and the whole night is one click
                 setAutoRun(true);
               }}>
                 <option value="" disabled>Choose a boss</option>
@@ -487,18 +504,13 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
               Player
               <select value={playerId} disabled={fightId === OVERALL && !nightPlayers.length} title={fightId === OVERALL && !nightPlayers.length ? `${nightNone}. Pick a boss to analyze anyone in it.` : undefined} onChange={(e) => {
                 const id = e.target.value === '' ? '' : Number(e.target.value);
-                // Whole night with one person: their night, boss by boss (the "Your night" page)
-                if (fightId === OVERALL) {
-                  const p = nightPlayers.find((x) => x.id === id);
-                  if (p) openNight(p.name);
-                  return;
-                }
+                // Whole night with one person: every kill added up, shown like a single fight's analysis
                 setPlayerId(id);
                 setAutoRun(true);
               }}>
                 <option value="">{fightId === OVERALL ? (nightPlayers.length ? 'Whole raid' : nightNone) : 'Whole raid (fight breakdown)'}</option>
                 {(fightId === OVERALL ? nightPlayers : fightPlayers).map((p) => (
-                  <option key={p.id} value={p.id}>{p.name} ({cls(p.className)}){fightId === OVERALL ? ': whole night' : ''}</option>
+                  <option key={p.id} value={p.id}>{p.name} ({cls(p.className)})</option>
                 ))}
               </select>
             </label>
@@ -627,6 +639,13 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
             setPlayerId('');
             setAutoBreakdown(true);
             window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onNight={(name) => {
+            const p = fightPlayers.find((x) => x.name === name);
+            if (!p) return;
+            setPlayerId(p.id);
+            setCompareWith('none');
+            setPendingPick(true);
           }}
           onPlayer={(id, pid) => {
             setFightId(id);

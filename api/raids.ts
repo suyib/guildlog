@@ -14,6 +14,7 @@
 //   GET ?view=performance&range=raid|4w|8w[&host=&raid=]  officers, raid leaders and loot council: the /performance report
 //   GET ?view=perfchar&…&character=        the same for one character, with who claimed them and the officer note
 //   POST { perfDm: { range, host?, raid?, character? } }  …and sent to them as a DM
+//   GET ?view=night&host=&raid=&character=   anyone signed in: one player's whole night as one analysis (the findings for their owner, officers, raid leaders and loot council)
 //   GET ?view=myperf&range=…&character=     anyone signed in with Discord: the same for a character they've claimed, worded for them
 //   GET ?view=char&id=<share id>            a profile's share link: bests only; open without signing in when its owner made it public
 //   POST { visibility: private|guild|public }  anyone signed in with Discord: who can see their profile
@@ -30,6 +31,7 @@ import { auditTask } from '../server/discord/audit.js';
 import { liveRank, requireAbility, requireOfficer, requireRank } from '../server/officers.js';
 import { can } from '../server/ranks.js';
 import { performanceCharacter, performanceDm, performancePage, yourRaid } from '../server/sitePages.js';
+import { nightAnalysis } from '../server/nightAnalysis.js';
 import type { PerfRequest } from '../server/discord/perfReport.js';
 import { parseReportUrl } from '../server/wcl.js';
 
@@ -55,6 +57,18 @@ export async function GET(req: Request): Promise<Response> {
       const lookup = session.uid ? can((await liveRank(session)).rank, 'lookup') : false;
       try {
         return json(await yourRaid(session.uid ?? null, lookup, { host: params.get('host') ?? '', code: params.get('raid') ?? '', character: params.get('character') }));
+      } catch (e) {
+        return json({ error: (e as Error).message }, 400);
+      }
+    }
+    if (view === 'night') {
+      const session = await readSession(req.headers.get('cookie'), process.env.SESSION_SECRET!);
+      if (!session) return json({ error: 'Sign in to see raid nights.' }, 403);
+      const character = params.get('character') ?? '';
+      const own = session.uid ? (await claimsFor(session.uid).catch(() => [])).some((c) => c.status === 'approved' && c.character.toLowerCase() === character.toLowerCase()) : false;
+      const lookup = !own && session.uid ? can((await liveRank(session)).rank, 'lookup') : false;
+      try {
+        return json(await nightAnalysis(params.get('host') ?? '', params.get('raid') ?? '', character, own || lookup));
       } catch (e) {
         return json({ error: (e as Error).message }, 400);
       }

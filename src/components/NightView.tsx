@@ -11,15 +11,16 @@ import { PlayerTipBox } from './PlayerTip';
 import Achievements from './Achievements';
 import { useHome } from './Home';
 import { raidAchievements } from '../achievements';
-import { NightName } from './ProfileName';
 
 const hm = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.round((s % 3600) / 60)}m` : `${Math.round(s / 60)}m`);
 const spaced = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1 $2');
 
-export default function NightView({ data, onBoss, onPlayer, onRefresh, refreshing }: {
+export default function NightView({ data, onBoss, onPlayer, onNight, onRefresh, refreshing }: {
   data: RaidOverview;
   onBoss: (fightId: number) => void;
   onPlayer: (fightId: number, playerId: number) => void;
+  /** Their whole night, as one analysis on this page. */
+  onNight: (name: string) => void;
   onRefresh: () => void;
   refreshing: boolean;
 }) {
@@ -46,7 +47,7 @@ export default function NightView({ data, onBoss, onPlayer, onRefresh, refreshin
       </header>
       <div className="row wrap-center night-actions">
         <a className="button" href={`/#/me/raid?host=${encodeURIComponent(data.host)}&raid=${encodeURIComponent(data.code)}`}>Your night</a>
-        <span className="muted small">Your own pages for this raid, the same as the bot&rsquo;s DMs. Click a boss below for its breakdown, a name under Who was there for that player&rsquo;s night, or anyone in the meters to analyze their best boss.</span>
+        <span className="muted small">Your own pages for this raid, the same as the bot&rsquo;s DMs. Click a boss below for its breakdown, a name under Who was there for their whole night, or anyone in the meters to analyze their best boss.</span>
       </div>
 
       {partial && (
@@ -89,7 +90,7 @@ export default function NightView({ data, onBoss, onPlayer, onRefresh, refreshin
                 <div className="comp-label">{role === 'tank' ? 'Tanks' : role === 'healer' ? 'Healers' : 'Damage'} ({list.length})</div>
                 <div className="comp-list">
                   {list.map((p) => (
-                    <span key={p.name} className="comp-chip static ptip" tabIndex={0}><PlayerTipBox name={p.name} className={p.className} specName={p.specName} role={p.role} lines={[{ label: 'Kills tonight', value: `${p.bosses} of ${c.kills}` }]} /><RoleIcon role={p.role} /><ClassIcon className={p.className} spec={p.specName} size={16} /><NightName name={p.name} className={p.className} host={data.host} code={data.code} />{c.kills > 0 && p.bosses < c.kills && <span className="muted small">{p.bosses}/{c.kills}</span>}</span>
+                    <span key={p.name} className="comp-chip static ptip" tabIndex={0}><PlayerTipBox name={p.name} className={p.className} specName={p.specName} role={p.role} lines={[{ label: 'Kills tonight', value: `${p.bosses} of ${c.kills}` }]} /><RoleIcon role={p.role} /><ClassIcon className={p.className} spec={p.specName} size={16} /><button type="button" className={`link-button profile-link ${classCss(p.className)}`} title={`${p.name}'s whole night`} onClick={() => onNight(p.name)}>{p.name}</button>{c.kills > 0 && p.bosses < c.kills && <span className="muted small">{p.bosses}/{c.kills}</span>}</span>
                   ))}
                 </div>
               </div>

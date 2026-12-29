@@ -9,6 +9,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.60.0',
+    date: '2026-12-29',
+    changes: [
+      'Whole night with a player picked now stays on the Analyze page and looks like a single fight\u2019s analysis: every boss kill they were in added up, with the same sections (overview, rotation and cooldowns, damage or healing by ability, gear and stats, buffs and survival). The DPS line runs boss after boss. Switching between a boss and Whole night keeps the player picked.',
+      'Anyone signed in can open anyone\u2019s whole night this way. What went well and what to work on are only shown for your own characters (and to officers, raid leaders and loot council).',
+      'Names under Who was there on Whole night open that player\u2019s whole night on the same page.',
+    ],
+  },
+  {
     version: '0.59.0',
     date: '2026-12-29',
     changes: [

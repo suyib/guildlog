@@ -51,7 +51,7 @@ export default function ResultView({ result, onCompare }: { result: AnalysisResu
           shared buffs). Rotation and cooldown comparisons are skipped.
         </p>
       )}
-      {section === 'overview' && onCompare && result.comparisons.length === 0 && (
+      {section === 'overview' && onCompare && result.comparisons.length === 0 && me.fightId !== 0 && (
         <div className="compare-callout">
           <span>
             <strong>Compare yourself with anyone</strong>
@@ -74,24 +74,28 @@ export default function ResultView({ result, onCompare }: { result: AnalysisResu
 
 function FightHeader({ result }: { result: AnalysisResult }) {
   const me = result.player;
-  const reportLink = `https://${me.host}/reports/${me.reportCode}?fight=${me.fightId}`;
+  // Whole night (fight 0): every boss kill added up, so there's no one fight or boss rank to show
+  const night = me.fightId === 0;
+  const reportLink = `https://${me.host}/reports/${me.reportCode}${night ? '' : `?fight=${me.fightId}`}`;
   return (
     <header className="fight-head">
       <div className="fight-id">
         <Portrait snapshot={me} />
         <div>
           <div className="eyebrow">
-            {me.encounterName} · <span className={me.kill ? 'kill' : 'wipe'}>{me.kill ? 'Kill' : 'Wipe'}</span> · {mmss(me.fightSeconds)}
+            {night
+              ? <>{me.encounterName} · {mmss(me.fightSeconds)} in boss fights</>
+              : <>{me.encounterName} · <span className={me.kill ? 'kill' : 'wipe'}>{me.kill ? 'Kill' : 'Wipe'}</span> · {mmss(me.fightSeconds)}</>}
           </div>
           <h1>
             <span className={classCss(me.className)}>{me.name}</span> <span className="spec">{spaced(me.specName)} {me.className}</span>
           </h1>
-          <BossRankLine host={me.host} encounterId={me.encounterId} name={me.encounterName} />
+          {!night && <BossRankLine host={me.host} encounterId={me.encounterId} name={me.encounterName} />}
         </div>
       </div>
       <div className="fight-actions">
         <ViewToggle result={result} />
-        <span className="pill"><Glyph name="users" size={16} />{compareLabel(result.compareKey)}</span>
+        {!night && <span className="pill"><Glyph name="users" size={16} />{compareLabel(result.compareKey)}</span>}
         <a className="button ghost" href={reportLink} target="_blank" rel="noreferrer"><Glyph name="link" size={16} />Warcraft Logs</a>
         {result.id && <ShareButton path={`/a/${result.id}`} />}
       </div>
@@ -212,7 +216,7 @@ function Overview({ result }: { result: AnalysisResult }) {
 
       <div className="grid-2-1">
         <section className="panel">
-          <h2 className="panel-title">{d && d.dpsSeries.length > 1 ? 'DPS over the fight' : 'Cast timeline'}</h2>
+          <h2 className="panel-title">{d && d.dpsSeries.length > 1 ? `DPS over the ${me.fightId === 0 ? 'night, boss after boss' : 'fight'}` : 'Cast timeline'}</h2>
           {d && d.dpsSeries.length > 1 ? (
             <DpsChart series={d.dpsSeries} average={me.dps} snapshot={me} />
           ) : (
@@ -298,7 +302,7 @@ function HealingOverview({ result, h }: { result: AnalysisResult; h: Healing }) 
 
       <div className="grid-2-1">
         <section className="panel">
-          <h2 className="panel-title">{h.hpsSeries.length > 1 ? 'Healing over the fight' : 'Cast timeline'}</h2>
+          <h2 className="panel-title">{h.hpsSeries.length > 1 ? `Healing over the ${me.fightId === 0 ? 'night, boss after boss' : 'fight'}` : 'Cast timeline'}</h2>
           {h.hpsSeries.length > 1 ? <DpsChart series={h.hpsSeries} average={h.hps} snapshot={me} kind="hps" /> : <Timeline players={[{ label: 'You', snapshot: me }]} />}
         </section>
         <section className="panel">
@@ -699,11 +703,11 @@ function Survival({ result }: { result: AnalysisResult }) {
           delta={sv && sv.raidMedianTotal > 0 ? { text: `${Math.abs(Math.round(((takenTotal - sv.raidMedianTotal) / sv.raidMedianTotal) * 100))}% ${takenTotal <= sv.raidMedianTotal ? 'less' : 'more'} than ${who}`, good: takenTotal <= sv.raidMedianTotal } : null}
           sub={sv ? `Across ${who}` : 'Not available for this log'}
         />
-        <Kpi glyph="pulse" label="Deaths" value={String(me.deaths.length)} sub={me.deaths.length ? me.deaths.map((d) => mmss(d.seconds)).join(', ') : 'Alive the whole fight'} />
+        <Kpi glyph="pulse" label="Deaths" value={String(me.deaths.length)} sub={me.deaths.length ? (me.fightId === 0 ? me.deaths.map((d) => d.by.match(/\(([^)]+)\)$/)?.[1] ?? mmss(d.seconds)).join(', ') : me.deaths.map((d) => mmss(d.seconds)).join(', ')) : me.fightId === 0 ? 'Alive in every kill' : 'Alive the whole fight'} />
       </div>
 
       <section className="panel">
-        <h2 className="panel-title">Damage taken over the fight</h2>
+        <h2 className="panel-title">Damage taken over the {me.fightId === 0 ? 'night' : 'fight'}</h2>
         <Takeaway lines={survivalTakeaway(me, sv)} />
         {result.dashboard?.takenSeries && result.dashboard.takenSeries.length > 1 ? (
           <>

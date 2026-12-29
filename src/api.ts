@@ -78,6 +78,9 @@ export const loadHome = (days?: number) => call<HomeData>(`/api/raids?view=home$
 export const loadBossRanks = (host: string, encounter: number, metric: BossRanks['metric'], scope: BossRanks['scope']) =>
   call<BossRanks>(`/api/raids?view=boss&host=${encodeURIComponent(host)}&encounter=${encounter}&metric=${metric}&scope=${scope}`);
 export const loadProfile = () => call<ProfileData>('/api/raids?view=profile');
+/** One player's whole night as one analysis (the findings only for their owner and officers). */
+export const loadNightAnalysis = (host: string, code: string, character: string) =>
+  call<AnalysisResult>(`/api/raids?view=night&host=${encodeURIComponent(host)}&raid=${encodeURIComponent(code)}&character=${encodeURIComponent(character)}`);
 let cardPromise: Promise<SideCard | null> | null = null;
 /** The sidebar's card and which names open a profile (asked once per page load, only when signed in). */
 export const loadCard = () => (cardPromise ??= loadMe().then((me) => (me.signedIn ? call<SideCard>('/api/raids?view=card') : null)).catch(() => null));
