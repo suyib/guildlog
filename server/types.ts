@@ -18,7 +18,11 @@ export interface AbilityRow {
 }
 
 export interface BuffRow { name: string; id: number; uptimePct: number; uses: number; icon?: string }
-export interface CooldownUse { name: string; cooldownSec: number; uses: number; possible: number; times: number[]; icon?: string }
+export interface CooldownUse {
+  name: string; cooldownSec: number; uses: number; possible: number; times: number[]; icon?: string;
+  /** Whole night: each boss on its own (times from that boss's pull). */
+  perBoss?: { boss: string; uses: number; possible: number; times: number[] }[];
+}
 export interface Gap { start: number; end: number; seconds: number }
 export interface BuffWindow { name: string; start: number; end: number; kind: 'cooldown'; icon?: string }
 

@@ -148,6 +148,7 @@ assert.equal(zoneFrom(1, null), null);
   assert.equal(night.castCounts['Auto Shot'], 150);
   assert.deepEqual(night.cooldowns[0].times, [10, 105], 'cooldown times run on boss after boss');
   assert.equal(night.cooldowns[0].possible, 3);
+  assert.deepEqual(night.cooldowns[0].perBoss?.map((b) => `${b.boss} ${b.uses}/${b.possible}`), ['Chillhowl 1/1', 'Amethrax 1/2']);
   assert.equal(night.deaths[0].seconds, 150);
   assert.match(night.deaths[0].by, /Amethrax/);
   assert.equal(mergeDashboards(kills).dpsSeries[1].t, 100);

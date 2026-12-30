@@ -258,8 +258,24 @@ function CooldownList({ snapshot }: { snapshot: PlayerSnapshot }) {
       {snapshot.cooldowns.map((c) => (
         <li key={c.name} className={c.uses < c.possible ? 'short' : ''}>
           <GameIcon file={c.icon} size={22} />
-          <span className="cd-name">{c.name}<span className="muted small">{c.times.length ? c.times.map(mmss).join(', ') : 'not used'}</span></span>
-          <span className="cd-count">{c.uses} / {c.possible}</span>
+          <span className="cd-name">
+            {c.name}
+            {c.perBoss ? (
+              // Whole night: each boss on its own line, times from that boss's pull
+              <span className="cd-bosses">
+                {c.perBoss.map((b) => (
+                  <span key={b.boss} className={`cd-boss${b.uses < b.possible ? ' short' : ''}`}>
+                    <span>{b.boss}</span>
+                    <span className="muted">{b.times.length ? b.times.map(mmss).join(', ') : 'not used'}</span>
+                    <strong>{b.uses} of {b.possible}</strong>
+                  </span>
+                ))}
+              </span>
+            ) : <span className="muted small">{c.times.length ? `Used at ${c.times.map(mmss).join(', ')}` : 'Not used'}</span>}
+          </span>
+          <span className="cd-count" title={`Used ${c.uses} time${c.uses === 1 ? '' : 's'}; there was time for ${c.possible}${c.perBoss ? ' across the night' : ''}.`}>
+            {c.uses} of {c.possible}<span className="muted small">used</span>
+          </span>
         </li>
       ))}
     </ul>

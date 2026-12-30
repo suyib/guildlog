@@ -138,7 +138,7 @@ export default function RaidsPage() {
             <Calendar raids={dated} month={month} onMonth={setMonth} selected={selected} onSelect={pick} />
             {current ? <RaidCardView raid={current} raids={dated} archiveDays={archiveDays} canDelete={me?.rank === 'admin' || me?.rank === 'guild_master'} officer={!!me?.officer} onDeleted={() => { setSelected(null); refresh(); }} onChanged={refresh} /> : <section className="panel"><p className="muted">Pick a raid on the calendar.</p></section>}
           </div>
-          <Progress raids={dated} />
+          <Progress raids={dated} selected={current ?? null} />
         </>
       )}
     </>
@@ -493,27 +493,31 @@ function CompareRaids({ raid, raids }: { raid: SavedRaid; raids: SavedRaid[] }) 
 
 // ---------- Progress: kill times over the weeks ----------
 
-function Progress({ raids }: { raids: SavedRaid[] }) {
-  const nights = raids.filter((r) => r.card).sort((a, b) => a.startTime!.localeCompare(b.startTime!)).slice(-16);
-  // Bosses killed at least once, in the order they're usually pulled
+function Progress({ raids, selected }: { raids: SavedRaid[]; selected: SavedRaid | null }) {
+  // The raid picked on the calendar (or the latest), and the other nights in the same raid: the ones
+  // that fought any of its bosses
+  const dated = raids.filter((r) => r.card).sort((a, b) => a.startTime!.localeCompare(b.startTime!));
+  const pick = selected?.card ? selected : dated.at(-1) ?? null;
+  const ids = new Set((pick?.card?.bosses ?? []).map((b) => b.encounterId));
+  const nights = dated.filter((r) => r.card!.bosses.some((b) => ids.has(b.encounterId))).slice(-16);
+  // That raid's bosses killed at least once, in the order they were pulled
   const bosses = useMemo(() => {
-    const m = new Map<number, string>();
-    for (const r of nights) for (const b of r.card!.bosses) if (b.kill && !m.has(b.encounterId)) m.set(b.encounterId, b.name);
-    return [...m].slice(0, 7);
-  }, [nights]);
+    const killed = new Set(nights.flatMap((r) => r.card!.bosses.filter((b) => b.kill).map((b) => b.encounterId)));
+    return (pick?.card?.bosses ?? []).filter((b) => killed.has(b.encounterId)).map((b) => [b.encounterId, b.name] as [number, string]).slice(0, 10);
+  }, [nights, pick]);
   if (nights.length < 2 || bosses.length === 0) {
     return (
       <section className="panel">
         <h2 className="panel-title">Kill times</h2>
-        <p className="muted">Kill times over the weeks show here after two or more raids.</p>
+        <p className="muted">Kill times over the weeks show here after two or more raids with the same bosses.</p>
       </section>
     );
   }
   const series = bosses.map(([id, name], i) => ({
-    id, name, slot: `slot-${i + 1}`,
+    id, name, slot: `slot-${(i % 7) + 1}`,
     points: nights.map((r, x) => {
       const b = r.card!.bosses.find((y) => y.encounterId === id);
-      return b?.kill && b.seconds ? { x, y: b.seconds, raid: r } : null;
+      return b?.kill && b.seconds ? { x, y: b.seconds, raid: r, fightId: b.fightId } : null;
     }),
   }));
   const ys = series.flatMap((s) => s.points.filter((p): p is NonNullable<typeof p> => !!p).map((p) => p.y));
@@ -527,7 +531,7 @@ function Progress({ raids }: { raids: SavedRaid[] }) {
 
   return (
     <section className="panel">
-      <h2 className="panel-title">Kill times</h2>
+      <h2 className="panel-title">Kill times{pick?.title ? <span className="muted small"> · the bosses in {pick.title}, raid by raid</span> : null}</h2>
       <svg className="trend" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Kill time for each boss across recent raids">
         {ticks.map((t) => (
           <g key={t}>
@@ -544,10 +548,13 @@ function Progress({ raids }: { raids: SavedRaid[] }) {
           return (
             <g key={s.id} className={`trend-series ${s.slot}`}>
               <path className="trend-line" d={d} />
+              {/* Each dot opens that kill */}
               {pts.map((p) => (
-                <circle key={p.x} className="trend-pt" cx={px(p.x)} cy={py(p.y)} r={3.5}>
-                  <title>{`${s.name}: ${mmss(p.y)} on ${shortDate(new Date(p.raid.startTime!))}`}</title>
-                </circle>
+                <a key={p.x} href={siteLink(p.raid, p.fightId)} className="trend-link">
+                  <circle className="trend-hit" cx={px(p.x)} cy={py(p.y)} r={10} />
+                  <circle className="trend-pt" cx={px(p.x)} cy={py(p.y)} r={3.5} />
+                  <title>{`${s.name}: ${mmss(p.y)} on ${shortDate(new Date(p.raid.startTime!))}. Click to open this kill.`}</title>
+                </a>
               ))}
             </g>
           );

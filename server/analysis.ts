@@ -141,7 +141,8 @@ export function buildSnapshot(input: SnapshotInput): PlayerSnapshot {
   }
   for (const [name, times] of byName) {
     const cd = cooldownFor(name)!;
-    cooldowns.push({ name, cooldownSec: cd, uses: times.length, possible: possibleUses(fightSeconds, cd), times, icon: castIcons.get(name) });
+    // Never fewer possible than used: talents and resets can make a cooldown come back sooner
+    cooldowns.push({ name, cooldownSec: cd, uses: times.length, possible: Math.max(possibleUses(fightSeconds, cd), times.length), times, icon: castIcons.get(name) });
   }
 
   const active = timeline.filter((e) => !IGNORE_FOR_GAPS.has(e.name)).map((e) => e.t);

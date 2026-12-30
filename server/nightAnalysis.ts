@@ -120,12 +120,17 @@ export function mergeSnapshots(kills: Kill[]): PlayerSnapshot {
     buffs.set(b.name, was);
   }
 
+  // Cooldowns: added up, and boss by boss (a boss where it wasn't cast counts too)
   const cds = new Map<string, CooldownUse>();
   kills.forEach((k, i) => {
     for (const c of k.snap.cooldowns) {
       const was = cds.get(c.name);
+      const possible = Math.max(c.possible, c.uses);
+      const boss = { boss: k.snap.encounterName, uses: c.uses, possible, times: c.times };
       const times = c.times.map((t) => t + offsets[i]);
-      cds.set(c.name, was ? { ...was, uses: was.uses + c.uses, possible: was.possible + c.possible, times: [...was.times, ...times] } : { ...c, times });
+      cds.set(c.name, was
+        ? { ...was, uses: was.uses + c.uses, possible: was.possible + possible, times: [...was.times, ...times], perBoss: [...(was.perBoss ?? []), boss] }
+        : { ...c, possible, times, perBoss: [boss] });
     }
   });
 

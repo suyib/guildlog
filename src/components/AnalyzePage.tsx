@@ -201,21 +201,25 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
   // Links from the Discord bot open the site with ?log=<Warcraft Logs link> and load it straight away
   useEffect(() => {
     if (initial) return;
-    const log = new URLSearchParams(window.location.search).get('log');
+    const params = new URLSearchParams(window.location.search);
+    const log = params.get('log');
     if (!log) return;
     setUrl(log);
-    loadMain(log);
+    // &player=<name>: that player's whole night (from names on Past raids)
+    loadMain(log, params.get('player'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function loadMain(link: string) {
+  async function loadMain(link: string, playerName?: string | null) {
     setError(null);
     setResult(null);
     setBreakdown(null);
     setNight(null);
     setBusy('report');
     try {
-      const r = await loadReport(link);
+      const loaded = await loadReport(link);
+      const named = playerName ? loaded.players.find((p) => p.name.toLowerCase() === playerName.toLowerCase()) : undefined;
+      const r = named && !loaded.suggestedPlayer ? { ...loaded, suggestedPlayer: named.id } : loaded;
       setReport(r);
       // A link to a specific fight opens it; otherwise the whole night
       setFightId(r.suggestedFight ?? (r.fights.length ? OVERALL : ''));

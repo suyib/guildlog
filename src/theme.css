@@ -386,7 +386,14 @@ button.secondary:hover:not(:disabled) { background: rgba(var(--primary-tint), 0.
 .cd-list li.short { box-shadow: inset 3px 0 0 var(--medium); }
 .cd-name { display: flex; flex-direction: column; flex: 1; min-width: 0; font-weight: 600; font-size: 13px; line-height: 1.3; }
 .cd-name .muted { font-weight: 400; font-family: var(--font-mono); }
-.cd-count { font-weight: 700; font-variant-numeric: tabular-nums; }
+.cd-count { display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.2; }
+.cd-count .muted { font-weight: 400; }
+.cd-list li:has(.cd-bosses) { align-items: flex-start; }
+.cd-bosses { display: grid; gap: 2px; margin-top: 4px; }
+.cd-boss { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; font-weight: 400; font-size: 12px; }
+.cd-boss > .muted { font-family: var(--font-mono); }
+.cd-boss strong { font-variant-numeric: tabular-nums; }
+.cd-boss.short strong { color: var(--medium); }
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; }
 .facts > div { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: 10px; background: var(--raised); font-size: 13px; }
 .facts dt { color: var(--ink-2); }
@@ -1280,6 +1287,9 @@ table.attendance td { vertical-align: middle; white-space: nowrap; }
 .trend-axis { fill: var(--ink-3); font: 400 11px var(--font-mono); }
 .trend-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .trend-pt { stroke: var(--surface-solid); stroke-width: 1.5; }
+.trend-link { cursor: pointer; }
+.trend-hit { fill: transparent; }
+.trend-link:hover .trend-pt, .trend-link:focus-visible .trend-pt { r: 6; stroke: var(--ink); }
 .trend-series.slot-1, .trend-series.slot-2, .trend-series.slot-3, .trend-series.slot-4,
 .trend-series.slot-5, .trend-series.slot-6, .trend-series.slot-7 { background: none; }
 .trend-series.slot-1 .trend-line { stroke: var(--slot-1); } .trend-series.slot-1 .trend-pt { fill: var(--slot-1); }

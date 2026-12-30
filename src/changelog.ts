@@ -9,6 +9,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.61.0',
+    date: '2026-12-30',
+    changes: [
+      'Past raids: Kill times now follows the raid picked on the calendar: its bosses, across the nights that fought them (it was showing another raid\u2019s bosses). Click a dot to open that kill.',
+      'Cooldowns read \u201c1 of 1 used\u201d, and are never shown as used more often than possible (talents and resets can bring a cooldown back sooner). On a whole night, each boss has its own line with when it was used.',
+      'Names under Who was there on Past raids open that player\u2019s whole night on the Analyze page.',
+    ],
+  },
+  {
     version: '0.60.0',
     date: '2026-12-29',
     changes: [

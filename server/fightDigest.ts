@@ -95,7 +95,7 @@ function castCounts(pack: FightPack, id: number, tableAbilities: any[]): { list:
  * one the table left out, so it isn't counted as unused.
  */
 function cooldownsOf(casts: { name: string; count: number }[], complete: boolean, className: string, specName: string, seconds: number) {
-  const used = casts.filter((c) => cooldownFor(c.name) !== undefined).map((c) => ({ name: c.name, uses: c.count, possible: possibleUses(seconds, cooldownFor(c.name)!) }));
+  const used = casts.filter((c) => cooldownFor(c.name) !== undefined).map((c) => ({ name: c.name, uses: c.count, possible: Math.max(possibleUses(seconds, cooldownFor(c.name)!), c.count) }));
   if (!complete) return used;
   const missing = expectedCooldowns(className, specName)
     .filter((n) => !used.some((u) => u.name.toLowerCase() === n.toLowerCase()))
