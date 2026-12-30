@@ -7,6 +7,8 @@ import { healingFrom, seriesFrom, seriesFromSeconds, survivalFrom } from '../ser
 import { renderBase, zoneFrom } from '../server/wclCharacter';
 import { mergeDashboards, mergeSnapshots } from '../server/nightAnalysis';
 import { shotInterval } from '../server/pipeline';
+import { gapFindings, rankFindings } from '../server/gapReport';
+import { topPeerGap } from '../server/discord/pages';
 import type { PlayerSnapshot } from '../server/types';
 import { statTooltip } from '../src/statInfo';
 import { cooldownFor, expectedCooldowns } from '../server/cooldowns';
@@ -159,6 +161,39 @@ assert.equal(zoneFrom(1, null), null);
 // Auto Shot rhythm: the usual time between shots, pauses over 5 seconds left out
 assert.equal(shotInterval([0, 230, 460, 690, 920, 1150, 2500, 2730]), 2.3, 'centiseconds in, seconds out; the 13.5s pause is left out');
 assert.equal(shotInterval([0, 230, 460]), null, 'too few shots to tell');
+
+// Where the gap comes from: against a hunter who used AoE, kept their aspect up and had armor debuffs
+{
+  const snap = (o: Partial<PlayerSnapshot>): PlayerSnapshot => ({
+    host: 'forever.warcraftlogs.com', reportCode: 'abc', fightId: 1, encounterId: 1, encounterName: 'Elder Tangleclaw', kill: true, fightSeconds: 100,
+    name: 'Suy Bean', className: 'Hunter', specName: 'BeastMastery', dps: 450, total: 45000, parsePercent: null, activePct: null, itemLevel: 60,
+    abilities: [], castsPerMinute: {}, castCounts: {}, buffs: [], cooldowns: [], gaps: [], castSeconds: [], deaths: [], damageTaken: [], ...o,
+  });
+  const ab = (name: string, total: number, hits: number) => ({ name, id: 1, total, share: 0, casts: hits, hits, critPct: 0, missPct: 0, avgHit: total / hits, isPet: false });
+  const me = snap({ abilities: [ab('Auto Shot', 25000, 58)], castCounts: { 'Auto Shot': 58 }, buffs: [{ name: 'Aspect of the Hawk', id: 1, uptimePct: 17, uses: 2 }], raidDebuffs: [] });
+  const ref = snap({ name: 'Fem Cent', dps: 1230, total: 123000, abilities: [ab('Auto Shot', 50000, 59), ab('Volley', 30000, 60), ab('Explosive Trap Effect', 18000, 40)], castCounts: { 'Auto Shot': 59, Volley: 4, 'Explosive Trap Effect': 4 }, buffs: [{ name: 'Aspect of the Hawk', id: 1, uptimePct: 95, uses: 1 }], raidDebuffs: [{ label: 'Armor reduction (Sunder / Expose Armor)', uptimePct: 83 }] });
+  const gap = gapFindings(me, ref);
+  assert.equal(gap[0].title, 'AoE: Volley', 'biggest first');
+  assert.equal(gap[0].dps, 300);
+  assert.ok(gap.some((g) => g.title === 'Keep Aspect of the Hawk up'));
+  const armor = gap.find((g) => g.raid)!;
+  assert.match(armor.detail, /Auto Shot averaged 847 against your 431/);
+  const ranked = rankFindings([{ severity: 'high', title: 'Fewer Volley casts than Fem Cent', detail: '' }], me, { snapshot: ref }, [{ slot: 15, slotName: 'Two-hand', id: 1, name: 'Beastslayer', icon: null, itemLevel: 60, quality: 3, enchant: null, enchantId: null, enchantable: true, gems: [] } as any]);
+  assert.ok(!ranked.some((f) => f.title.startsWith('Fewer Volley')), 'no repeat of the ability point');
+  assert.ok(ranked.at(-1)!.raid, 'not down to you comes last');
+  assert.ok(ranked.some((f) => f.title === 'No enchant on 1 slot'));
+
+  // The DMs: against the raid's top hunter, over the kills both were in
+  const fight = (players: any[]) => ({ id: 1, name: 'Elder Tangleclaw', encounterID: 1, kill: true, startTime: 0, endTime: 100000, seconds: 100, players });
+  const dp = (o: any) => ({ id: 1, server: null, className: 'Hunter', specName: 'BeastMastery', role: 'dps', parse: null, itemLevel: 60, activePct: 95, cooldowns: [], deaths: [], taken: 0, avoidable: 0, avoidableTop: [], ...o });
+  const meD = dp({ name: 'Suy Bean', total: 45000, dps: 450, abilities: [{ name: 'Auto Shot', total: 25000 }, { name: 'jimbo (pet)', total: 20000 }], casts: [{ name: 'Auto Shot', count: 58 }] });
+  const themD = dp({ name: 'Fem Cent', total: 123000, dps: 1230, abilities: [{ name: 'Auto Shot', total: 50000 }, { name: 'Volley', total: 30000 }, { name: 'Rex (pet)', total: 30000 }], casts: [{ name: 'Volley', count: 4 }] });
+  const f = fight([meD, themD]);
+  const peer = topPeerGap([{ fight: f as any, p: meD as any }])!;
+  assert.equal(peer.name, 'Fem Cent');
+  assert.match(peer.points[0].title, /^AoE: Volley \(~300 DPS\)/);
+  assert.ok(!peer.points.some((p) => /pet/.test(p.title)), 'pets aren\u2019t compared by name');
+}
 
 // Stat tooltips explain the stat for the class
 assert.ok(statTooltip('Hit', 'Hunter')!.includes('raid bosses'));

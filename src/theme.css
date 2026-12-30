@@ -1380,3 +1380,8 @@ table.attendance td { vertical-align: middle; white-space: nowrap; }
 /* Ranged attack speed (hunters): one row per hunter, the bar showing time between Auto Shots */
 .meter-row.shot-row { grid-template-columns: minmax(0, 1fr) auto; }
 .meter-row.shot-row.me { border-color: var(--gold-dim); }
+
+/* What to work on: the DPS a point is worth, and what isn't down to the player */
+.dps-at-stake { margin-left: 8px; padding: 1px 7px; border-radius: var(--radius-pill); background: rgba(255, 179, 71, 0.14); color: var(--gold); font: 700 11px var(--font-mono); white-space: nowrap; }
+.gap-headline { margin: 0 0 8px; color: var(--ink-2); }
+.findings-sub { margin: 14px 0 6px; font-size: 13px; color: var(--ink-2); }

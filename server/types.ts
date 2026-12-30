@@ -131,6 +131,10 @@ export interface Finding {
   severity: 'high' | 'medium' | 'low';
   title: string;
   detail: string;
+  /** Roughly how much damage per second it's worth, when that can be worked out (against a comparison). */
+  dps?: number;
+  /** Not down to the player: something the whole raid would fix (boss debuffs). */
+  raid?: boolean;
 }
 
 export interface GearItem {

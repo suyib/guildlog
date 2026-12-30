@@ -4,6 +4,7 @@
 // Anyone signed in can see the numbers; the findings (what went well, what to work on) are only for
 // the character's owner and officers, raid leaders and loot council.
 import { buildFindings, buildStrengths } from './analysis.js';
+import { rankFindings } from './gapReport.js';
 import { GAME } from './game.js';
 import { dashboardFromPack } from './dashboard.js';
 import { type FightPack, getMeta, readPack } from './pack.js';
@@ -246,7 +247,7 @@ export async function nightAnalysis(host: string, code: string, name: string, fe
     player,
     dashboard,
     comparisons: [],
-    findings: feedback ? buildFindings(player, []) : [],
+    findings: feedback ? rankFindings(buildFindings(player, []), player, undefined, dashboard.gear) : [],
     strengths: feedback ? buildStrengths(player, [], dashboard.gear) : [],
     notes,
     compareKey: 'night',

@@ -9,6 +9,16 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.63.0',
+    date: '2026-12-30',
+    changes: [
+      'What to work on, when you compare with someone of your class, now says where the gap comes from, biggest first, with roughly how much DPS each point is worth: abilities they got more from (AoE on add fights flagged, with when to use it), buffs like your aspect kept up for less of the fight, damage over time uptime, potions, and enchants they have that you don\u2019t.',
+      'Boss armor: when their raid kept Sunder Armor, Faerie Fire or Curse of Recklessness up and yours didn\u2019t, it shows under \u201cNot down to you\u201d, with the difference it made to physical hits.',
+      'Missing enchants show in What to work on (weapon first), with or without a comparison, and on a whole night.',
+      'Bot DMs: the Rotation page compares you with the raid\u2019s top damage dealer of your class over the kills you were both in, and puts where the gap comes from at the top of What to work on.',
+    ],
+  },
+  {
     version: '0.62.0',
     date: '2026-12-30',
     changes: [

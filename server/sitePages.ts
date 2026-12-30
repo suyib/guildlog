@@ -17,7 +17,7 @@ const plain = (e: { title?: string; description?: string; fields?: SiteEmbed['fi
   ({ title: e.title, description: e.description, fields: e.fields, footer: e.footer });
 
 /** Feedback in the bot's pages: shown only to the character's owner and to officers, raid leaders and loot council. */
-const FEEDBACK = /^(what went well|what to work on)$/i;
+const FEEDBACK = /^(what went well|what to work on)\b/i;
 const dataOnly = (e: SiteEmbed): SiteEmbed => ({ ...e, fields: e.fields?.filter((f) => !FEEDBACK.test(f.name.trim())) });
 
 /**

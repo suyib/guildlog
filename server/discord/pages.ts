@@ -5,6 +5,7 @@ import { activeOver, raidFeedback } from '../raidFeedback.js';
 import { DEFENSE_CAP_NOTE, tankCanBeCritCapped } from '../gameData.js';
 import { recapLine } from '../insights.js';
 import type { RaidPoint } from '../types.js';
+import { abilityGaps, abilityPoint, byAbility } from '../gapReport.js';
 import { type FightDigest, type PlayerDigest, type RaidDigest, healsMost, playerFights } from './digest.js';
 
 /** 'overview' was folded into the quick summary; buttons already posted with it open the summary. */
@@ -426,6 +427,45 @@ function castsPerMinute(rows: { fight: FightDigest; p: PlayerDigest }[]) {
   return { perMinute: new Map([...casts].map(([n, c]) => [n, c / minutes])), total: [...casts.values()].reduce((t, v) => t + v, 0) / minutes };
 }
 
+/**
+ * Against the raid's top damage dealer of your class tonight, over the kills you were both in: the
+ * abilities they got more damage from (AoE flagged) and damage over time kept up longer, biggest first.
+ */
+export function topPeerGap(rows: Rows): { name: string; points: (Point & { dps?: number })[] } | null {
+  const shared = new Map<string, { mine: Rows; theirs: Rows }>();
+  for (const r of rows) for (const x of r.fight.players.filter((y) => y.name !== r.p.name && y.className === r.p.className && y.role !== 'healer' && y.role !== 'tank')) {
+    const e = shared.get(x.name) ?? { mine: [], theirs: [] };
+    e.mine.push(r);
+    e.theirs.push({ fight: r.fight, p: x });
+    shared.set(x.name, e);
+  }
+  const dpsOf = (list: Rows) => list.reduce((t, x) => t + x.p.total, 0) / (list.reduce((t, x) => t + x.fight.seconds, 0) || 1);
+  const best = [...shared].sort((a, b) => dpsOf(b[1].theirs) - dpsOf(a[1].theirs))[0];
+  if (!best || dpsOf(best[1].theirs) <= dpsOf(best[1].mine) * 1.05) return null;
+  const [name, { mine, theirs }] = best;
+  // Pets have their own names, so they're left out of the ability comparison
+  const sideOf = (list: Rows) => ({
+    ...byAbility(list.flatMap((x) => x.p.abilities.filter((a) => !/\(pet\)$/.test(a.name))), list.flatMap((x) => x.p.casts)),
+    seconds: list.reduce((t, x) => t + x.fight.seconds, 0) || 1,
+  });
+  const points: (Point & { dps?: number })[] = abilityGaps(sideOf(mine), sideOf(theirs)).slice(0, 3).map((g) => {
+    const pt = abilityPoint(g, name);
+    return { title: `${pt.title} (~${Math.round(g.theirDps - g.myDps)} DPS)`, detail: pt.detail, dps: g.theirDps - g.myDps };
+  });
+  // Damage over time, weighted by fight length
+  const uptime = (list: Rows, dot: string) => {
+    const known = list.filter((x) => x.p.dots);
+    const secs = known.reduce((t, x) => t + x.fight.seconds, 0);
+    return secs ? known.reduce((t, x) => t + (x.p.dots!.find((d) => d.name === dot)?.uptimePct ?? 0) * x.fight.seconds, 0) / secs : null;
+  };
+  for (const dot of new Set(theirs.flatMap((x) => (x.p.dots ?? []).map((d) => d.name)))) {
+    const t = uptime(theirs, dot);
+    const m = uptime(mine, dot);
+    if (t !== null && m !== null && t - m >= 15) points.push({ title: `Keep ${dot} up`, detail: `${Math.round(m)}% uptime against ${Math.round(t)}% for ${name}. Refresh it just before it runs out.` });
+  }
+  return points.length ? { name, points } : null;
+}
+
 function rotationFields(rows: Rows, healer = false): Field[] {
   // Healers: active time from their healing (their damage active time is naturally low)
   const h = healer ? { ...headline(rows), activeAvg: healerHeadline(rows).activeAvg } : headline(rows);
@@ -458,6 +498,9 @@ function rotationFields(rows: Rows, healer = false): Field[] {
     const other = peerCpm.get(name);
     if (other !== undefined && other >= 1 && v < other * 0.8) work.push({ title: `Fewer ${name} casts`, detail: `${v.toFixed(1)} a minute against ${other.toFixed(1)} for others of your spec.` });
   }
+  // The raid's top damage dealer of your class: where the gap comes from, biggest first
+  const gap = healer ? null : topPeerGap(rows);
+  if (gap) work.unshift(...gap.points);
 
   return [
     stat('Active time', h.activeAvg !== null ? `${h.activeAvg.toFixed(1)}%` : '–'),
@@ -466,7 +509,7 @@ function rotationFields(rows: Rows, healer = false): Field[] {
     ...block('Cooldowns (all kills)', cdLines.join('\n')),
     ...block(`Most cast${peerCount ? ` (others = ${plural(peerCount, 'other player')} of your spec)` : ''}`, castLines.join('\n') || 'No cast data for this raid; open the full analysis for the details.'),
     ...block('What went well', bullets(good)),
-    ...block('What to work on', bullets(work)),
+    ...block(gap ? `What to work on (against ${gap.name}, the raid's top ${rows[0].p.className.toLowerCase()} tonight, first)` : 'What to work on', bullets(work)),
   ];
 }
 

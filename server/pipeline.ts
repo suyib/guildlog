@@ -3,6 +3,7 @@
 //   2. snapshot -> one player's analysis data, from the stored fight
 //   3. finish   -> builds the findings and saves the result
 import { buildFindings, buildSnapshot, buildStrengths, isHealerSnapshot } from './analysis.js';
+import { rankFindings } from './gapReport.js';
 import { guildContext } from './benchmarks.js';
 import { saveAnalysis } from './db.js';
 import { healingFromPack } from './dashboard.js';
@@ -222,7 +223,9 @@ export async function finish(input: { player: PlayerSnapshot; comparisons: Compa
     })
     .map((c) => ({ ...c, sameClass: sameSpec(c.snapshot) }));
 
-  const result: AnalysisResult = { player, comparisons, findings: buildFindings(player, comparisons), strengths: buildStrengths(player, comparisons, input.dashboard?.gear), notes, compareKey, ...(input.dashboard ? { dashboard: input.dashboard } : {}) };
+  const classRef = comparisons.find((c) => c.sameClass);
+  const findings = rankFindings(buildFindings(player, comparisons), player, classRef, input.dashboard?.gear);
+  const result: AnalysisResult = { player, comparisons, findings, strengths: buildStrengths(player, comparisons, input.dashboard?.gear), notes, compareKey, ...(input.dashboard ? { dashboard: input.dashboard } : {}) };
   // Against the guild's own kills of this boss in the same spec (Past raids)
   const healer = isHealerSnapshot(player);
   const guild = await guildContext({ encounterId: player.encounterId, encounter: player.encounterName, className: player.className, specName: player.specName, name: player.name, healer }).catch(() => null);
