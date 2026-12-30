@@ -9,6 +9,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.64.0',
+    date: '2026-12-30',
+    changes: [
+      'Enchants: What to work on now points out stronger versions of your enchants (\u201chands: your +7 Agility against Fem Cent\u2019s +15 Agility\u201d) and, for empty slots, what they use there. On the site it\u2019s against the player you compare with; in the bot\u2019s Gear & stats DM, against others of your class in the raid.',
+      'Your weakest gear slot is named as the quickest upgrade when it\u2019s well below your average item level.',
+      'Bot DMs: the Quick summary opens with the two biggest gains against the raid\u2019s top player of your class, with roughly how much DPS each is worth; Rotation & cooldowns has the full list, without repeating the same spell twice.',
+    ],
+  },
+  {
     version: '0.63.0',
     date: '2026-12-30',
     changes: [

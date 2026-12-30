@@ -5,7 +5,7 @@ import { activeOver, raidFeedback } from '../raidFeedback.js';
 import { DEFENSE_CAP_NOTE, tankCanBeCritCapped } from '../gameData.js';
 import { recapLine } from '../insights.js';
 import type { RaidPoint } from '../types.js';
-import { abilityGaps, abilityPoint, byAbility } from '../gapReport.js';
+import { abilityGaps, abilityPoint, byAbility, enchantTips } from '../gapReport.js';
 import { type FightDigest, type PlayerDigest, type RaidDigest, healsMost, playerFights } from './digest.js';
 
 /** 'overview' was folded into the quick summary; buttons already posted with it open the summary. */
@@ -288,7 +288,12 @@ function quickSummary(rows: Rows): { good: Point[]; work: Point[] } {
     else if (p.dps < bestPeer * 0.9) behind.push(fight.name);
   }
   if (topCount) good.push({ title: `Top ${specName} in the raid`, detail: `Highest damage of your spec on ${bosses(topCount)}.` });
-  if (behind.length) work.push({ title: `Behind the best ${specName}`, detail: `More than 10% behind on ${behind.slice(0, 3).join(', ')}; see Rotation & cooldowns.` });
+  // The biggest gains first: where the gap to the raid's top player of your class comes from
+  const gap = me.role === 'healer' || healsMost(me) ? null : topPeerGap(rows);
+  if (gap) {
+    const top = gap.points.filter((x) => x.dps).slice(0, 2);
+    work.unshift(...top.map((x) => ({ title: x.title, detail: `${x.detail} Rotation & cooldowns has the rest.` })));
+  } else if (behind.length) work.push({ title: `Behind the best ${specName}`, detail: `More than 10% behind on ${behind.slice(0, 3).join(', ')}; see Rotation & cooldowns.` });
 
   // Deaths
   const deaths = rows.flatMap((r) => r.p.deaths.map((d) => `${r.fight.name} (${d.by})`));
@@ -500,7 +505,12 @@ function rotationFields(rows: Rows, healer = false): Field[] {
   }
   // The raid's top damage dealer of your class: where the gap comes from, biggest first
   const gap = healer ? null : topPeerGap(rows);
-  if (gap) work.unshift(...gap.points);
+  if (gap) {
+    // The gap points say the same as "Fewer X casts" for those spells, with the damage it cost
+    const covered = (t: string) => gap.points.some((x) => x.title.includes(t.replace(/^Fewer (.+) casts$/, '$1')));
+    for (let i = work.length - 1; i >= 0; i--) if (/^Fewer .+ casts$/.test(work[i].title) && covered(work[i].title)) work.splice(i, 1);
+    work.unshift(...gap.points);
+  }
 
   return [
     stat('Active time', h.activeAvg !== null ? `${h.activeAvg.toFixed(1)}%` : '–'),
@@ -537,15 +547,23 @@ function gearFields(rows: Rows): Field[] {
 
   const good: Point[] = [];
   const work: Point[] = [];
+  // What others of your class in the raid have on each slot: stronger versions, and what to put on empty ones
+  const me = h.gearRow.p;
+  const classmates = new Map<string, PlayerDigest>();
+  for (const { fight } of rows) for (const x of fight.players) if (x.name !== me.name && x.className === me.className && x.gear?.length) classmates.set(x.name, x);
+  const tips = enchantTips(g, [...classmates.values()].map((x) => ({ who: x.name, gear: x.gear })));
+  const forEmpty = new Map(tips.filter((t) => !t.mine).map((t) => [t.slot.toLowerCase(), t]));
   if (!missing.length) good.push({ title: 'Fully enchanted', detail: `All ${enchantable} enchantable slots have an enchant.` });
-  else work.push({ title: 'Missing enchants', detail: `No enchant on: ${missing.join(', ')}. Cheap, permanent damage and survival.` });
+  else work.push({ title: 'Missing enchants', detail: `No enchant on: ${missing.map((m) => (forEmpty.has(m.toLowerCase()) ? `${m} (${forEmpty.get(m.toLowerCase())!.who} uses ${forEmpty.get(m.toLowerCase())!.better})` : m)).join(', ')}. Weapon and legs first: cheap, permanent damage.` });
+  const stronger = tips.filter((t) => t.mine);
+  if (stronger.length) work.push({ title: 'Stronger enchants are available', detail: stronger.map((t) => `${t.slot.toLowerCase()}: your ${t.mine} against ${t.who}\u2019s ${t.better}`).join('; ') + '.' });
   if (mean !== null && raidMean !== null) {
     if (mean >= raidMean + 2) good.push({ title: 'Ahead of the raid', detail: `Item level ${mean.toFixed(1)} against a raid average of ${raidMean.toFixed(1)}.` });
     else if (mean <= raidMean - 3) work.push({ title: 'Behind the raid on item level', detail: `${mean.toFixed(1)} against a raid average of ${raidMean.toFixed(1)}; your lowest slots are the quickest upgrades.` });
   }
   if (gearMean !== null) {
-    const low = g.filter((x) => x.itemLevel && x.itemLevel <= gearMean - 10).sort((a, b) => a.itemLevel! - b.itemLevel!).slice(0, 4);
-    if (low.length) work.push({ title: 'Upgrade targets', detail: low.map((x) => `${x.slotName.toLowerCase()} (${x.itemLevel})`).join(', ') + '.' });
+    const low = g.filter((x) => x.itemLevel && x.itemLevel <= gearMean - 8).sort((a, b) => a.itemLevel! - b.itemLevel!).slice(0, 4);
+    if (low.length) work.push({ title: 'Upgrade targets', detail: `${low.map((x) => `${x.slotName.toLowerCase()} (${x.name ?? 'item'}, item level ${x.itemLevel})`).join(', ')}: well below your average of ${gearMean.toFixed(1)}, so the quickest upgrades.` });
   }
 
   const stats = (h.gearRow.p.stats ?? []).map((s) => `${s.name} **${s.value}**`);

@@ -7,7 +7,7 @@ import { healingFrom, seriesFrom, seriesFromSeconds, survivalFrom } from '../ser
 import { renderBase, zoneFrom } from '../server/wclCharacter';
 import { mergeDashboards, mergeSnapshots } from '../server/nightAnalysis';
 import { shotInterval } from '../server/pipeline';
-import { gapFindings, rankFindings } from '../server/gapReport';
+import { enchantTips, enchantValue, gapFindings, rankFindings, weakestSlot } from '../server/gapReport';
 import { topPeerGap } from '../server/discord/pages';
 import type { PlayerSnapshot } from '../server/types';
 import { statTooltip } from '../src/statInfo';
@@ -193,6 +193,20 @@ assert.equal(shotInterval([0, 230, 460]), null, 'too few shots to tell');
   assert.equal(peer.name, 'Fem Cent');
   assert.match(peer.points[0].title, /^AoE: Volley \(~300 DPS\)/);
   assert.ok(!peer.points.some((p) => /pet/.test(p.title)), 'pets aren\u2019t compared by name');
+}
+
+// Enchants: reading the bonus, stronger ones of the same stat, and what to put on an empty slot
+assert.deepEqual(enchantValue('+7 Agility'), { value: 7, stat: 'agility' });
+assert.deepEqual(enchantValue('Healing and Spell Damage +8'), { value: 8, stat: 'healing and spell damage' });
+assert.deepEqual(enchantValue('Spell Power +6 and Armor +40'), { value: 6, stat: 'spell power' });
+assert.equal(enchantValue('Crusader'), null);
+{
+  const item = (slotName: string, enchant: string | null, itemLevel = 60) => ({ slot: 0, slotName, id: 1, name: slotName, icon: null, itemLevel, quality: 3, enchant, enchantId: null, enchantable: true, gems: [] }) as any;
+  const tips = enchantTips([item('Hands', '+7 Agility'), item('Feet', '+5 Agility'), item('Legs', null), item('Back', '+3 Agility')], [{ who: 'Fem Cent', gear: [item('Hands', '+15 Agility'), item('Feet', '+7 Agility'), item('Legs', '+8 Agility and +8 Strength'), item('Back', 'Armor +70')] }]);
+  assert.deepEqual(tips.map((t) => `${t.slot}:${t.mine}>${t.better}`), ['Hands:+7 Agility>+15 Agility', 'Feet:+5 Agility>+7 Agility', 'Legs:null>+8 Agility and +8 Strength'], 'a different stat (Armor) isn\u2019t "stronger"');
+  const weak = weakestSlot([item('Head', null, 62), item('Chest', null, 62), item('Legs', null, 63), item('Hands', null, 61), item('Finger', null, 49)]);
+  assert.equal(weak?.slot, 'Finger');
+  assert.equal(weakestSlot([item('Head', null, 62), item('Chest', null, 62), item('Legs', null, 63), item('Hands', null, 61), item('Finger', null, 58)]), null, 'only a slot well below the rest');
 }
 
 // Stat tooltips explain the stat for the class

@@ -50,7 +50,7 @@ export function byAbility(rows: { name: string; total: number }[], casts: Record
 /** One ability gap as a line of advice. */
 export function abilityPoint(g: AbilityGap, who: string): { title: string; detail: string } {
   const theirs = `${who} did ${n0(g.theirDps)} DPS with it (${Math.round(g.theirShare * 100)}% of their damage)`;
-  const yours = g.myCasts === 0 && g.myDps < 1 ? 'you didn’t cast it' : `you did ${n0(g.myDps)} DPS from ${g.myCasts} cast${g.myCasts === 1 ? '' : 's'} against their ${g.theirCasts}`;
+  const yours = g.myCasts === 0 && g.myDps < 1 ? 'you didn’t cast it' : `you did ${n0(g.myDps)} DPS${g.myCasts ? ` from ${g.myCasts} cast${g.myCasts === 1 ? '' : 's'}${g.theirCasts ? ` against their ${g.theirCasts}` : ''}` : ''}`;
   if (g.aoe) {
     return {
       title: `AoE: ${g.name}`,
@@ -102,7 +102,10 @@ export function gapFindings(me: PlayerSnapshot, ref: PlayerSnapshot, myGear?: Ge
   if (myGear?.length && refGear?.length) {
     const theirs = new Set(refGear.filter((g) => g.enchant || g.enchantId).map((g) => g.slotName));
     const missing = myGear.filter((g) => g.enchantable && !(g.enchant || g.enchantId) && theirs.has(g.slotName)).map((g) => g.slotName.toLowerCase());
-    if (missing.length) out.push({ severity: missing.length >= 2 ? 'medium' : 'low', title: 'Enchants they have that you don’t', detail: `${who} has an enchant on: ${missing.join(', ')}. Weapon and legs first: they’re usually the biggest gains.` });
+    if (missing.length) {
+      const used = enchantTips(myGear, [{ who, gear: refGear }]).filter((t) => !t.mine).map((t) => `${t.slot.toLowerCase()} (${t.better})`);
+      out.push({ severity: missing.length >= 2 ? 'medium' : 'low', title: 'Enchants they have that you don’t', detail: `${who} has an enchant on: ${used.length ? used.join(', ') : missing.join(', ')}. Weapon and legs first: they’re usually the biggest gains.` });
+    }
   }
 
   // 6. Not down to you: the boss's armor (their raid lowered it, yours didn't)
@@ -146,6 +149,65 @@ export function rankFindings(base: Finding[], me: PlayerSnapshot, ref?: { snapsh
   // "Fewer X casts" says the same as the ability points above
   const rest = base.filter((f) => !(/^Fewer (.+) casts than/.test(f.title) && covered.has(f.title.replace(/^Fewer (.+) casts than.*$/, '$1'))));
   const enchants = gap.some((g) => g.title.startsWith('Enchants')) ? null : missingEnchants(myGear);
-  return [...gap, ...rest, ...(enchants ? [enchants] : [])].sort((a, b) =>
+  const gear = gearFindings(myGear, ref ? { name: ref.snapshot.name, gear: ref.gear } : undefined);
+  return [...gap, ...rest, ...(enchants ? [enchants] : []), ...gear].sort((a, b) =>
     Number(!!a.raid) - Number(!!b.raid) || (b.dps ?? 0) - (a.dps ?? 0) || SEV[a.severity] - SEV[b.severity]);
+}
+
+// ---------- Gear: enchants and the weakest slot ----------
+
+/** An enchant's main bonus: "+7 Agility" or "Healing and Spell Damage +8" -> 7 agility. Null when it has no number. */
+export function enchantValue(text: string | null | undefined): { value: number; stat: string } | null {
+  if (!text) return null;
+  const lead = text.match(/^\+?(\d+)\s+([A-Za-z][A-Za-z' ]*?)(?:\s+and\b|$)/);
+  if (lead) return { value: Number(lead[1]), stat: lead[2].trim().toLowerCase() };
+  const trail = text.match(/^([A-Za-z][A-Za-z' ]*?)\s*\+(\d+)/);
+  if (trail) return { value: Number(trail[2]), stat: trail[1].trim().toLowerCase() };
+  return null;
+}
+
+export interface EnchantTip { slot: string; mine: string | null; better: string; who: string }
+
+/**
+ * Slots where someone else's enchant gives more of the same stat than yours, and, for slots with no
+ * enchant, what they use there. others: players to learn from (a comparison, or your class in the raid).
+ */
+export function enchantTips(mine: GearItem[] | undefined, others: { who: string; gear?: GearItem[] }[]): EnchantTip[] {
+  const out: EnchantTip[] = [];
+  for (const g of (mine ?? []).filter((x) => x.enchantable)) {
+    const theirs = others.flatMap((o) => (o.gear ?? []).filter((x) => x.slotName === g.slotName && x.enchant).map((x) => ({ who: o.who, text: x.enchant!, v: enchantValue(x.enchant) })));
+    if (!theirs.length) continue;
+    const myV = enchantValue(g.enchant);
+    if (!g.enchant && !g.enchantId) {
+      // No enchant: what they use there (the biggest number first)
+      const top = [...theirs].sort((a, b) => (b.v?.value ?? 0) - (a.v?.value ?? 0))[0];
+      out.push({ slot: g.slotName, mine: null, better: top.text, who: top.who });
+      continue;
+    }
+    if (!myV) continue;
+    const better = theirs.filter((t) => t.v && t.v.stat === myV.stat && t.v.value > myV.value).sort((a, b) => b.v!.value - a.v!.value)[0];
+    if (better) out.push({ slot: g.slotName, mine: g.enchant ?? null, better: better.text, who: better.who });
+  }
+  return out;
+}
+
+/** The slot furthest below your average item level (at least 8 below), as an upgrade to look for. */
+export function weakestSlot(gear: GearItem[] | undefined): { slot: string; name: string | null; itemLevel: number; average: number } | null {
+  const known = (gear ?? []).filter((g) => g.itemLevel && !/shirt|tabard/i.test(g.slotName));
+  if (known.length < 5) return null;
+  const average = known.reduce((t, g) => t + g.itemLevel!, 0) / known.length;
+  const low = [...known].sort((a, b) => a.itemLevel! - b.itemLevel!)[0];
+  return low.itemLevel! <= average - 8 ? { slot: low.slotName, name: low.name, itemLevel: low.itemLevel!, average: Math.round(average * 10) / 10 } : null;
+}
+
+/** The two gear points as findings for the site (enchant tips against the comparison, if any). */
+export function gearFindings(myGear: GearItem[] | undefined, ref?: { name: string; gear?: GearItem[] }): Finding[] {
+  const out: Finding[] = [];
+  const tips = ref ? enchantTips(myGear, [{ who: ref.name, gear: ref.gear }]).filter((t) => t.mine) : [];
+  if (tips.length) {
+    out.push({ severity: 'low', title: 'Stronger enchants are available', detail: tips.map((t) => `${t.slot.toLowerCase()}: ${t.mine} against ${t.who}\u2019s ${t.better}`).join('; ') + '.' });
+  }
+  const weak = weakestSlot(myGear);
+  if (weak) out.push({ severity: 'low', title: `Upgrade your ${weak.slot.toLowerCase()}`, detail: `${weak.name ?? 'It'} is item level ${weak.itemLevel}, your weakest slot (your average is ${weak.average}).` });
+  return out;
 }
