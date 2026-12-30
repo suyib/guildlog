@@ -98,6 +98,8 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
   /** Why no one can be picked on Whole night, said in the (disabled) Player list. */
   const nightNone = !hasKills ? 'Whole raid (no boss kills in this log)' : nightPeople === 'all' ? 'Whole raid' : 'Whole raid (sign in to open anyone\u2019s night)';
   const me = fightPlayers.find((p) => p.id === playerId);
+  const myFight = report?.fights.find((f) => f.id === fightId);
+  const otherFight = other?.fights.find((f) => f.id === otherFightId);
   const chosen = compareWith.startsWith('p:') ? fightPlayers.find((p) => p.id === Number(compareWith.slice(2))) : undefined;
   const otherPlayers = playersIn(other, otherFightId);
   const otherMe = compareWith === 'log' ? otherPlayers.find((p) => p.id === otherPlayerId) : undefined;
@@ -124,7 +126,9 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
       const r = await loadReport(link);
       setOther(r);
       const mine = report?.fights.find((f) => f.id === fightId);
-      const fid = pick?.fightId ?? r.suggestedFight ?? r.fights.find((f) => f.encounterId === mine?.encounterId)?.id ?? r.fights.at(-1)?.id ?? '';
+      // The same boss as yours (a kill first), so the comparison is like for like
+      const same = r.fights.filter((f) => f.encounterId === mine?.encounterId);
+      const fid = pick?.fightId ?? r.suggestedFight ?? (same.find((f) => f.kill) ?? same[0])?.id ?? r.fights.at(-1)?.id ?? '';
       setOtherFightId(fid);
       const inFight = playersIn(r, fid);
       const byName = pick?.name ? inFight.find((p) => p.name === pick.name) : undefined;
@@ -588,7 +592,7 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
                       }}>
                         <option value="" disabled>Choose a boss</option>
                         {other.fights.map((f) => (
-                          <option key={f.id} value={f.id}>{f.name} – {f.kill ? 'Kill' : 'Wipe'} ({mmss(f.seconds)})</option>
+                          <option key={f.id} value={f.id}>{f.name} – {f.kill ? 'Kill' : 'Wipe'} ({mmss(f.seconds)}){myFight && f.encounterId !== myFight.encounterId ? ' · different boss' : ''}</option>
                         ))}
                       </select>
                     </label>
@@ -609,6 +613,9 @@ export default function AnalyzePage({ initial }: { initial?: AnalysisResult }) {
               </div>
             )}
 
+            {compareWith === 'log' && myFight && otherFight && otherFight.encounterId !== myFight.encounterId && (
+              <p className="warning"><strong>Different boss.</strong> You picked {otherFight.name} to compare with your {myFight.name}. Bosses ask for different things (adds, movement, length), so most differences won&rsquo;t be down to either of you. Pick {myFight.name} in the other log if it&rsquo;s there.</p>
+            )}
             {crossClass && (
               <p className="warning">
                 <strong>Different class.</strong> {target!.name} is a {target!.className} and you picked a {me!.className}. Only general stats will be

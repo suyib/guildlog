@@ -9,6 +9,17 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.65.0',
+    date: '2026-12-30',
+    changes: [
+      'Damage breakdown: comparing with someone of your class now shows ability by ability side by side: damage per second, casts (and per minute), damage per hit and crit for each of you, with the difference, biggest first.',
+      'New \u201cBefore reading too much into it\u201d box on comparisons: fight length, boss armor, set bonuses and talents, raid buffs, pets, gear and weapons, small numbers of casts, and that it\u2019s one fight each.',
+      'Comparing different bosses: the other log now picks the same boss\u2019s kill when it can, other bosses are marked in the list, and there\u2019s a warning if you pick one anyway.',
+      'Fixed: time without attacking counted Auto Shot and melee swings as doing nothing, so a hunter shooting between specials showed as idle (\u201c98s with no casts\u201d). It now counts only time with no casts and no auto attacks, and gives it as a share of each fight.',
+      'Ability points now say casts a minute and damage per hit for both of you, and which made the difference; AoE points have advice for Volley, Explosive Trap, Multi-Shot and Goblin Sapper Charge. Procs and talents are no longer \u201cbuffs to keep up\u201d, set bonuses aren\u2019t listed as things to bring, Greater Blessing of Kings counts as Blessing of Kings, and nothing is said twice.',
+    ],
+  },
+  {
     version: '0.64.0',
     date: '2026-12-30',
     changes: [

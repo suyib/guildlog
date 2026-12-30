@@ -17,6 +17,7 @@ import Timeline from './Timeline';
 import Wowhead from './Wowhead';
 import { DeathList, DotsPanel, GuildPanel, MitigationFacts, PotionsAndDebuffs } from './Insights';
 import { tankCanBeCritCapped } from '../../server/gameData';
+import { abilitySideBySide, comparisonCaveats } from '../../server/gapReport';
 
 const OTHER_CLASS = 'other class';
 const spaced = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1 $2');
@@ -43,6 +44,11 @@ export default function ResultView({ result, onCompare }: { result: AnalysisResu
           <strong>This fight hasn&rsquo;t been read in full yet</strong>, so potions, damage over time, tank swings, death recaps and the cast timeline are missing ({me.partial.replace(/\.$/, '')}). Click Analyze again in a couple of minutes, or an officer can use Read now on the raid&rsquo;s Past raids card.
         </p>
       )}
+      {result.comparisons.some((c) => c.snapshot.encounterId !== me.encounterId) && me.fightId !== 0 && (
+        <p className="warning">
+          <strong>Different boss:</strong> you&rsquo;re comparing your {me.encounterName} with {result.comparisons.filter((c) => c.snapshot.encounterId !== me.encounterId).map((c) => `${c.snapshot.name}\u2019s ${c.snapshot.encounterName}`).join(' and ')}. Bosses ask for different things, so read the differences with care.
+        </p>
+      )}
       {crossClass.length > 0 && (section === 'overview' || section === 'compare') && (
         <p className="warning">
           <strong>Different {crossClass.every((p) => p.s.className === me.className) ? 'spec' : 'class or spec'}:</strong>{' '}
@@ -66,6 +72,7 @@ export default function ResultView({ result, onCompare }: { result: AnalysisResu
       {section === 'gear' && <GearView result={result} />}
       {section === 'buffs' && <BuffsView result={result} />}
       {section === 'compare' && (healing && all.slice(1).some((p) => isHealerSnapshot(p.s)) ? <HealingCompareView all={all} /> : <CompareView all={all} />)}
+      {section === 'compare' && <Caveats result={result} />}
     </div>
   );
 }
@@ -230,6 +237,7 @@ function Overview({ result }: { result: AnalysisResult }) {
       </div>
 
       <Feedback result={result} />
+      <Caveats result={result} />
 
       <GuildPanel result={result} value={me.dps} />
 
@@ -286,6 +294,79 @@ function AutoShotSpeed({ me }: { me: PlayerSnapshot }) {
       <p className="muted small">
         <strong>A rough guide, and it may not be accurate.</strong> The quiver isn&rsquo;t in the logs, so this is worked out from the usual time between Auto Shots (pauses over 5 seconds left out). That also changes with your bow&rsquo;s speed, haste (Quick Shots, Rapid Fire, Berserking, trinkets), Aimed Shot and moving, so shorter is faster but a slower time doesn&rsquo;t prove a missing quiver.
       </p>
+    </section>
+  );
+}
+
+/**
+ * You and a player of your class, ability by ability: damage per second, casts (and per minute,
+ * since the fights can be different lengths), damage per hit and crit, biggest difference first.
+ */
+function AbilityCompare({ me, them }: { me: PlayerSnapshot; them: PlayerSnapshot }) {
+  const rows = abilitySideBySide(me, them).filter((r) => Math.max(r.me?.dps ?? 0, r.them?.dps ?? 0) >= 1);
+  const icons = new Map([...me.abilities, ...them.abilities].map((a) => [a.name.replace(/\s*\(Rank \d+\)$/i, ''), a.icon]));
+  const cell = (v: number | null | undefined, f: (x: number) => string) => (v === null || v === undefined ? '–' : f(v));
+  const diff = (r: (typeof rows)[number]) => (r.me?.dps ?? 0) - (r.them?.dps ?? 0);
+  return (
+    <section className="panel">
+      <h2 className="panel-title">Ability by ability: you and {them.name}</h2>
+      <p className="muted small">
+        Damage per second from each ability, biggest difference first. Your fight lasted {mmss(me.fightSeconds)}{them.encounterId === me.encounterId ? '' : ` on ${me.encounterName}`}, theirs {mmss(them.fightSeconds)}{them.encounterId === me.encounterId ? '' : ` on ${them.encounterName}`}, so casts are also shown per minute.
+      </p>
+      <div className="scroll">
+        <table className="grid ability-compare">
+          <thead>
+            <tr>
+              <th rowSpan={2}>Ability</th>
+              <th colSpan={4} className="c">You</th>
+              <th colSpan={4} className="c them-col">{them.name}</th>
+              <th rowSpan={2} className="r">Difference</th>
+            </tr>
+            <tr>
+              <th className="r">DPS</th><th className="r">Casts (a min)</th><th className="r">Per hit</th><th className="r">Crit</th>
+              <th className="r them-col">DPS</th><th className="r them-col">Casts (a min)</th><th className="r them-col">Per hit</th><th className="r them-col">Crit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.name}>
+                <td><span className="with-icon"><GameIcon file={r.name.startsWith('Pet') ? 'ability_hunter_pet_cat' : icons.get(r.name)} />{r.name}</span></td>
+                <td className="r strong">{cell(r.me?.dps, n0)}</td>
+                <td className="r">{r.me ? (r.me.casts ? `${r.me.casts} (${r.me.perMin.toFixed(1)})` : '–') : '–'}</td>
+                <td className="r">{cell(r.me?.avg, n0)}</td>
+                <td className="r">{cell(r.me?.crit, (x) => `${Math.round(x)}%`)}</td>
+                <td className="r strong them-col">{cell(r.them?.dps, n0)}</td>
+                <td className="r them-col">{r.them ? (r.them.casts ? `${r.them.casts} (${r.them.perMin.toFixed(1)})` : '–') : '–'}</td>
+                <td className="r them-col">{cell(r.them?.avg, n0)}</td>
+                <td className="r them-col">{cell(r.them?.crit, (x) => `${Math.round(x)}%`)}</td>
+                <td className={`r strong ${diff(r) >= 0 ? 'good-text' : 'warn-text'}`}>{diff(r) >= 0 ? '+' : '\u2212'}{n0(Math.abs(diff(r)))}</td>
+              </tr>
+            ))}
+            <tr className="total-row">
+              <td>Total</td>
+              <td className="r strong">{n0(me.dps)}</td><td /><td /><td />
+              <td className="r strong them-col">{n0(them.dps)}</td><td className="them-col" /><td className="them-col" /><td className="them-col" />
+              <td className={`r strong ${me.dps >= them.dps ? 'good-text' : 'warn-text'}`}>{me.dps >= them.dps ? '+' : '\u2212'}{n0(Math.abs(me.dps - them.dps))}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+/** What makes a comparison uneven: the variables to keep in mind before reading the gap as all one thing. */
+function Caveats({ result }: { result: AnalysisResult }) {
+  const c = result.comparisons.find((x) => x.sameClass) ?? result.comparisons[0];
+  if (!c) return null;
+  const list = comparisonCaveats(result.player, c.snapshot, result.dashboard?.gear, c.gear);
+  return (
+    <section className="panel caveats">
+      <h2 className="panel-title">Before reading too much into it</h2>
+      <p className="muted small">Things that change the numbers between you and {c.snapshot.name} that aren&rsquo;t (all) down to how you played:</p>
+      <ul className="caveat-list">
+        {list.map((x) => <li key={x.title}><strong>{x.title}.</strong> {x.detail}</li>)}
+      </ul>
     </section>
   );
 }
@@ -510,6 +591,7 @@ function DamageView({ result }: { result: AnalysisResult }) {
       <Takeaway lines={damageTakeaway(me, result.comparisons[0]?.sameClass ? result.comparisons[0].snapshot : null)} />
       <DamageDonut abilities={me.abilities} total={me.total} />
     </section>
+    {them[0] && <AbilityCompare me={me} them={them[0]} />}
     <section className="panel">
       <h2 className="panel-title">Damage done by ability</h2>
       <div className="scroll">

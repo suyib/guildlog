@@ -1,8 +1,9 @@
 import { ADVICE, LIMITS, say } from './coach.js';
 import { GAP_SECONDS, IGNORE_FOR_GAPS, cooldownFor, expectedCooldowns } from './cooldowns.js';
-import { isGeneralBuff } from './buffs.js';
-import { DEFENSE_CAP_NOTE, isSelfDamage, tankCanBeCritCapped } from './gameData.js';
+import { buffFamily, isGeneralBuff } from './buffs.js';
+import { DEFENSE_CAP_NOTE, canBeAvoidable, tankCanBeCritCapped } from './gameData.js';
 import { recapLine } from './insights.js';
+import { NOT_BRINGABLE } from './gapReport.js';
 import type { AbilityRow, BuffRow, BuffWindow, Comparison, CooldownUse, Finding, Gap, GearItem, Healing, PlayerSnapshot, Strength } from './types.js';
 import type { Actor, CastEvent, Fight, PlayerTables } from './wcl.js';
 
@@ -146,7 +147,9 @@ export function buildSnapshot(input: SnapshotInput): PlayerSnapshot {
   }
 
   const active = timeline.filter((e) => !IGNORE_FOR_GAPS.has(e.name)).map((e) => e.t);
-  const gaps = findGaps(active, fightSeconds);
+  // Downtime is time not attacking at all: a hunter between shots is still auto shooting, and a
+  // warrior between abilities is still swinging, so auto attacks count as activity here
+  const gaps = findGaps(timeline.map((e) => e.t), fightSeconds);
 
   // Casts per minute for every cast ability (used for comparisons)
   const castsPerMinute: Record<string, number> = {};
@@ -272,20 +275,25 @@ export function buildFindings(me: PlayerSnapshot, comparisons: Comparison[]): Fi
   if (me.gaps.length) {
     const worst = [...me.gaps].sort((a, b) => b.seconds - a.seconds).slice(0, 3);
     const refGap = ref ? ref.gaps.reduce((s, g) => s + g.seconds, 0) : null;
+    // As a share of the fight too, since two fights can be very different lengths
+    const share = (g: number, secs: number) => `${Math.round((g / (secs || 1)) * 100)}%`;
     out.push({
       severity: gapTotal / me.fightSeconds > 0.08 ? 'high' : 'medium',
-      title: `${Math.round(gapTotal)}s with no casts`,
-      detail: `Longest gaps: ${worst.map((g) => `${mmss(g.start)}–${mmss(g.end)} (${Math.round(g.seconds)}s)`).join(', ')}.` +
-        (refGap !== null ? ` ${refName} had ${Math.round(refGap)}s.` : '') + ` ${ADVICE.gaps}`,
+      title: `${Math.round(gapTotal)}s not attacking (${share(gapTotal, me.fightSeconds)} of the fight)`,
+      detail: `No casts and no auto attacks for over ${LIMITS.gapSeconds} seconds at a time. Longest: ${worst.map((g) => `${mmss(g.start)}–${mmss(g.end)} (${Math.round(g.seconds)}s)`).join(', ')}.` +
+        (refGap !== null && ref ? ` ${refName}: ${Math.round(refGap)}s (${share(refGap, ref.fightSeconds)} of their fight).` : '') + ` ${ADVICE.gaps}`,
     });
   }
 
   // 4. Buffs they had that you didn't (cross-class: only buffs any class can get)
   if (ref) {
-    const mine = new Map(me.buffs.map((b) => [b.name, b.uptimePct]));
+    // By family, so Greater Blessing of Kings counts as Blessing of Kings
+    const mine = new Map<string, number>();
+    for (const b of me.buffs) mine.set(buffFamily(b.name), Math.max(mine.get(buffFamily(b.name)) ?? 0, b.uptimePct));
     const missing = ref.buffs
-      .filter((b) => b.uptimePct >= 30 && (mine.get(b.name) ?? 0) < 5)
+      .filter((b) => b.uptimePct >= 30 && (mine.get(buffFamily(b.name)) ?? 0) < 5 && !NOT_BRINGABLE.test(b.name))
       .filter((b) => main.sameClass || isGeneralBuff(b.name))
+      .filter((b, i, list) => list.findIndex((x) => x.name === b.name) === i)
       .slice(0, 8);
     if (missing.length) {
       out.push({
@@ -308,7 +316,7 @@ export function buildFindings(me: PlayerSnapshot, comparisons: Comparison[]): Fi
   // 6. Avoidable damage taken (general)
   if (ref) {
     const theirs = new Map(ref.damageTaken.map((d) => [d.name, d.total]));
-    const worse = me.damageTaken.filter((d) => !isSelfDamage(d.name) && d.total > 1000 && d.total > 2 * (theirs.get(d.name) ?? 0)).slice(0, 3);
+    const worse = me.damageTaken.filter((d) => canBeAvoidable(d.name) && d.total > 1000 && d.total > 2 * (theirs.get(d.name) ?? 0)).slice(0, 3);
     if (worse.length) {
       out.push({
         severity: 'medium',

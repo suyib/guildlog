@@ -1385,3 +1385,14 @@ table.attendance td { vertical-align: middle; white-space: nowrap; }
 .dps-at-stake { margin-left: 8px; padding: 1px 7px; border-radius: var(--radius-pill); background: rgba(255, 179, 71, 0.14); color: var(--gold); font: 700 11px var(--font-mono); white-space: nowrap; }
 .gap-headline { margin: 0 0 8px; color: var(--ink-2); }
 .findings-sub { margin: 14px 0 6px; font-size: 13px; color: var(--ink-2); }
+
+/* Ability by ability against a comparison, and the caveats box */
+.good-text { color: var(--win); }
+.ability-compare th.c { text-align: center; }
+.ability-compare td.them-col + td:not(.them-col), .ability-compare th[rowspan].r { border-left: 1px solid var(--line); }
+.ability-compare .total-row td { border-top: 1px solid var(--line); font-weight: 700; }
+.ability-compare td.them-col:not(:first-of-type) { border-left: 0; }
+.ability-compare td.them-col:nth-child(6), .ability-compare th.them-col:nth-child(2) { border-left: 1px solid var(--line); }
+.caveats { border: 1px dashed var(--line); }
+.caveat-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.caveat-list strong { color: var(--ink); }
