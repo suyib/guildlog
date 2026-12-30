@@ -6,6 +6,7 @@ import type { Fight, PlayerTables } from '../server/wcl';
 import { healingFrom, seriesFrom, seriesFromSeconds, survivalFrom } from '../server/dashboard';
 import { renderBase, zoneFrom } from '../server/wclCharacter';
 import { mergeDashboards, mergeSnapshots } from '../server/nightAnalysis';
+import { shotInterval } from '../server/pipeline';
 import type { PlayerSnapshot } from '../server/types';
 import { statTooltip } from '../src/statInfo';
 import { cooldownFor, expectedCooldowns } from '../server/cooldowns';
@@ -154,6 +155,10 @@ assert.equal(zoneFrom(1, null), null);
   assert.equal(mergeDashboards(kills).dpsSeries[1].t, 100);
   assert.ok(Array.isArray(buildFindings(night, [])), 'findings work on a whole night');
 }
+
+// Auto Shot rhythm: the usual time between shots, pauses over 5 seconds left out
+assert.equal(shotInterval([0, 230, 460, 690, 920, 1150, 2500, 2730]), 2.3, 'centiseconds in, seconds out; the 13.5s pause is left out');
+assert.equal(shotInterval([0, 230, 460]), null, 'too few shots to tell');
 
 // Stat tooltips explain the stat for the class
 assert.ok(statTooltip('Hit', 'Hunter')!.includes('raid bosses'));

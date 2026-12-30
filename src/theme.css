@@ -1376,3 +1376,7 @@ table.attendance td { vertical-align: middle; white-space: nowrap; }
   .stat-list > .stat-item:nth-child(odd) .stat-tip { left: 0; right: auto; }
   .stat-list > .stat-item:nth-child(even) .stat-tip { left: auto; right: 0; }
 }
+
+/* Ranged attack speed (hunters): one row per hunter, the bar showing time between Auto Shots */
+.meter-row.shot-row { grid-template-columns: minmax(0, 1fr) auto; }
+.meter-row.shot-row.me { border-color: var(--gold-dim); }

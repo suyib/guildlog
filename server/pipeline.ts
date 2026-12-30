@@ -170,7 +170,40 @@ export function snapshotFromPack(host: string, code: string, pack: FightPack, ac
   // Healing totals, parse and spells, so two healers can be compared on healing
   const healing = healingFromPack(pack, id, false);
   if (healing) snapshot.healing = healing;
+  const autoShot = autoShotSpeed(pack, id, actorRef.className);
+  if (autoShot) snapshot.autoShot = autoShot;
   return snapshot;
+}
+
+const AUTO_SHOT = 75;
+/** Pauses longer than this between Auto Shots (moving, Aimed Shot, dead) aren't counted. */
+const SHOT_PAUSE = 5;
+
+/** The usual time between someone's Auto Shots, in seconds (null with too few to tell). */
+export function shotInterval(times: number[]): number | null {
+  const gaps: number[] = [];
+  for (let i = 1; i < times.length; i++) {
+    const d = (times[i] - times[i - 1]) / 100;
+    if (d > 0.2 && d <= SHOT_PAUSE) gaps.push(d);
+  }
+  if (gaps.length < 5) return null;
+  gaps.sort((a, b) => a - b);
+  const m = Math.floor(gaps.length / 2);
+  return Math.round((gaps.length % 2 ? gaps[m] : (gaps[m - 1] + gaps[m]) / 2) * 100) / 100;
+}
+
+/** Hunters: their Auto Shot rhythm against the other hunters in the fight. */
+function autoShotSpeed(pack: FightPack, id: number, className: string): PlayerSnapshot['autoShot'] {
+  if (className !== 'Hunter' || !pack.full) return undefined;
+  const mine = pack.full.players[id]?.autos[AUTO_SHOT] ?? [];
+  const interval = shotInterval(mine);
+  if (interval === null) return undefined;
+  const others = rowsFromPack(pack)
+    .filter((r) => r.id !== id && r.className === 'Hunter')
+    .map((r) => ({ name: r.name, interval: shotInterval(pack.full!.players[r.id]?.autos[AUTO_SHOT] ?? []) }))
+    .filter((r): r is { name: string; interval: number } => r.interval !== null)
+    .sort((a, b) => a.interval - b.interval);
+  return { interval, shots: mine.length, others };
 }
 
 /** Step 3: build the findings and save. */

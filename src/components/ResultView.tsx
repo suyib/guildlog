@@ -251,6 +251,45 @@ function Overview({ result }: { result: AnalysisResult }) {
   );
 }
 
+/**
+ * Hunters: the usual time between Auto Shots against the other hunters in the fight, as a rough
+ * sign of ranged attack speed. The quiver itself isn't in the logs, so this is only a hint.
+ */
+function AutoShotSpeed({ me }: { me: PlayerSnapshot }) {
+  const a = me.autoShot!;
+  const rows = [{ name: me.name, interval: a.interval, me: true }, ...a.others.map((o) => ({ ...o, me: false }))].sort((x, y) => x.interval - y.interval);
+  const slowest = Math.max(...rows.map((r) => r.interval));
+  const median = a.others.length ? [...a.others].sort((x, y) => x.interval - y.interval)[Math.floor(a.others.length / 2)].interval : null;
+  const slower = median !== null && a.interval > median * 1.08;
+  return (
+    <section className="panel">
+      <h2 className="panel-title">Ranged attack speed</h2>
+      <p className="small">
+        One Auto Shot every <strong>{a.interval.toFixed(2)}s</strong> ({a.shots} shots{me.fightId === 0 ? ' across the night' : ''}).
+        {median !== null && (slower
+          ? <> That&rsquo;s slower than the other hunters here (typical {median.toFixed(2)}s): worth checking you have your best quiver equipped.</>
+          : <> In line with the other hunters here (typical {median.toFixed(2)}s).</>)}
+      </p>
+      {rows.length > 1 && (
+        <ol className="meter">
+          {rows.map((r) => (
+            <li key={r.name}>
+              <div className={`meter-row shot-row${r.me ? ' me' : ''}`}>
+                <span className="meter-name"><span className="cls-hunter">{r.me ? `${r.name} (you)` : r.name}</span></span>
+                <progress className="bar cls-hunter-bar" max={1} value={r.interval / slowest} aria-hidden="true" />
+                <span className="meter-value">{r.interval.toFixed(2)}s</span>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="muted small">
+        <strong>A rough guide, and it may not be accurate.</strong> The quiver isn&rsquo;t in the logs, so this is worked out from the usual time between Auto Shots (pauses over 5 seconds left out). That also changes with your bow&rsquo;s speed, haste (Quick Shots, Rapid Fire, Berserking, trinkets), Aimed Shot and moving, so shorter is faster but a slower time doesn&rsquo;t prove a missing quiver.
+      </p>
+    </section>
+  );
+}
+
 function CooldownList({ snapshot }: { snapshot: PlayerSnapshot }) {
   if (snapshot.cooldowns.length === 0) return <p className="muted small">No big cooldowns we track were cast.</p>;
   return (
@@ -419,6 +458,7 @@ function Rotation({ result, all }: { result: AnalysisResult; all: Row[] }) {
         <p className="muted small">Each bar is a cast, colored by ability; short red bars are auto attacks. Red bands are gaps over 4 seconds without a cast, and yellow dots are major cooldowns. Hover a row to see what was cast and when your cooldowns (yellow bars) were up.</p>
         <Timeline players={all.map((p) => ({ label: p.me ? 'You' : p.s.name, snapshot: p.s }))} />
       </section>
+      {me.autoShot && <AutoShotSpeed me={me} />}
 
       <div className="grid-2">
         <section className="panel">

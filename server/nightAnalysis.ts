@@ -184,6 +184,17 @@ export function mergeSnapshots(kills: Kill[]): PlayerSnapshot {
   };
   const healing = mergeHealing(kills, seconds, false);
   if (healing) snap.healing = healing;
+  // Auto Shot rhythm: weighted by shots; each other hunter averaged over the kills they were in
+  const shots = kills.filter((k) => k.snap.autoShot).map((k) => k.snap.autoShot!);
+  if (shots.length) {
+    const others = new Map<string, number[]>();
+    for (const a of shots) for (const o of a.others) others.set(o.name, [...(others.get(o.name) ?? []), o.interval]);
+    snap.autoShot = {
+      interval: Math.round((weighted(shots.map((a) => ({ v: a.interval, w: a.shots }))) ?? 0) * 100) / 100,
+      shots: sum(shots.map((a) => a.shots)),
+      others: [...others].map(([name, xs]) => ({ name, interval: Math.round((sum(xs) / xs.length) * 100) / 100 })).sort((a, b) => a.interval - b.interval),
+    };
+  }
   return snap;
 }
 

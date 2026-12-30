@@ -9,6 +9,13 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.62.0',
+    date: '2026-12-30',
+    changes: [
+      'Hunters: a Ranged attack speed panel under Rotation & cooldowns shows the usual time between your Auto Shots next to the other hunters in the fight (or across the night). The quiver isn\u2019t in the logs, so it\u2019s a rough guide that may not be accurate: bow speed, haste and moving change it too.',
+    ],
+  },
+  {
     version: '0.61.0',
     date: '2026-12-30',
     changes: [

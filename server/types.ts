@@ -72,6 +72,11 @@ export interface PlayerSnapshot {
 
   /** Healing for the fight (no over-time line), so healers can be compared on healing. Missing before v0.17.0. */
   healing?: Healing;
+  /**
+   * Hunters: the usual time between Auto Shots (median, pauses left out), theirs and the other hunters'
+   * in the fight. A rough sign of ranged attack speed (quiver, bow, haste); the quiver itself isn't logged.
+   */
+  autoShot?: { interval: number; shots: number; others: { name: string; interval: number }[] };
 }
 
 export type ComparisonKind = 'chosen-player' | 'other-log';
